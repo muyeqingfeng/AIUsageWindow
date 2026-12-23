@@ -38,7 +38,22 @@ A native, lightweight, open-source Windows desktop companion built with **.NET 1
 
 ---
 
-## Requirements & Build
+## Download & Quick Start (For Users)
+
+Go to the [**Releases**](https://github.com/muyeqingfeng/AIUsageWindow/releases) page and download one of the Windows x64 packages:
+
+| Package | Runtime Required | Best For |
+| :--- | :--- | :--- |
+| `QuotaLens-v*-win-x64-portable.zip` | **None** (single-file self-contained) | Most users — unzip and run `QuotaLens.exe` |
+| `QuotaLens-v*-win-x64-fdd.zip` | [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) | Ultra-compact download (<1 MB) |
+
+> **Usage tip:** Double-click `QuotaLens.exe`. It sits in your system tray and shows a floating widget by default. Right-click the tray icon to switch or combine **Floating Widget / Edge Dock / Taskbar Overlay** and switch **English / 简体中文**. Press `Ctrl+Alt+Shift+Q` to toggle visibility or unlock click-through.
+
+> **SmartScreen note:** Un-signed open-source builds may trigger Windows Defender SmartScreen on first launch. Click **More info → Run anyway** (or verify `SHA256SUMS.txt` from the release assets).
+
+---
+
+## Requirements & Build (For Developers)
 
 - Windows 10 (21H2+ / LTSC) or Windows 11
 - [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)

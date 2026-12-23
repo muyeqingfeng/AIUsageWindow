@@ -38,7 +38,22 @@
 
 ---
 
-## 构建与运行
+## 下载与快速使用（普通用户）
+
+前往仓库右侧 [**Releases**](https://github.com/muyeqingfeng/AIUsageWindow/releases) 页面下载 Windows x64 压缩包：
+
+| 安装包 | 是否需要安装运行环境 | 适用场景 |
+| :--- | :--- | :--- |
+| `QuotaLens-v*-win-x64-portable.zip` | **不需要**（独立单文件，内置运行时） | 推荐大多数用户，解压双击 `QuotaLens.exe` 即用 |
+| `QuotaLens-v*-win-x64-fdd.zip` | 需 [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) | 极小体积（<1 MB），适合已有 .NET 10 环境的用户 |
+
+> **使用方式**：双击运行 `QuotaLens.exe` 后会驻留系统托盘并默认显示悬浮窗。右键托盘图标可自由切换或组合 **桌面悬浮窗 / 贴边 Dock / 任务栏嵌入条** 以及 **简体中文 / English**；按 `Ctrl+Alt+Shift+Q` 可一键显隐或解除鼠标穿透。
+
+> **关于 Windows 安全提示**：未做商业代码签名的开源软件首次运行时可能触发 SmartScreen 拦截，可核对 Release 中的 `SHA256SUMS.txt` 后点击「更多信息 → 仍要运行」。
+
+---
+
+## 从源码构建（开发者）
 
 环境要求：Windows 10（21H2+ / LTSC）或 Windows 11，以及 [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)。
 
