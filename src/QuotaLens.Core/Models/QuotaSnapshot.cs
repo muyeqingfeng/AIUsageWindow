@@ -1,4 +1,4 @@
-// 服务商配额快照模型，承载账户状态、采集元数据与全部计量指标。
+// 服务商配额快照模型，支持多账号键、本地化状态消息键与诊断耗时记录。
 namespace QuotaLens.Core.Models;
 
 /// <summary>
@@ -8,7 +8,7 @@ namespace QuotaLens.Core.Models;
 /// Attributes
 /// ----------
 /// ProviderId : string
-///     服务商唯一标识（如 chatgpt、gemini）。
+///     服务商唯一标识（如 chatgpt、gemini、deepseek）。
 /// DisplayName : string
 ///     界面展示名称。
 /// AccountLabel : string?
@@ -17,12 +17,16 @@ namespace QuotaLens.Core.Models;
 ///     订阅等级或套餐名称（如 Plus、Pro、Team）。
 /// Status : ProviderFetchStatus
 ///     本次采集状态。
+/// StatusMessageKey : string?
+///     面向本地化资源字典的状态说明键。
 /// StatusDetail : string?
-///     状态说明或可操作提示（无敏感信息）。
+///     附加的脱敏诊断详情（如 HTTP 状态码）。
 /// SourceChannel : string?
 ///     实际命中的数据采集通道名称。
 /// FetchedAtUtc : DateTimeOffset
 ///     本次快照采集完成的 UTC 时间。
+/// FetchDurationMs : long
+///     本次采集耗时（毫秒），用于诊断面板。
 /// NextRetryAtUtc : DateTimeOffset?
 ///     若采集失败，调度器计划的下次重试 UTC 时间。
 /// Meters : IReadOnlyList&lt;QuotaMeter&gt;
@@ -44,11 +48,15 @@ public sealed record QuotaSnapshot
 
     public required ProviderFetchStatus Status { get; init; }
 
+    public string? StatusMessageKey { get; init; }
+
     public string? StatusDetail { get; init; }
 
     public string? SourceChannel { get; init; }
 
     public required DateTimeOffset FetchedAtUtc { get; init; }
+
+    public long FetchDurationMs { get; init; }
 
     public DateTimeOffset? NextRetryAtUtc { get; init; }
 
@@ -57,6 +65,20 @@ public sealed record QuotaSnapshot
     public bool IsDemoData { get; init; }
 
     public string AccentColorHex { get; init; } = "#38BDF8";
+
+    /// <summary>
+    /// 计算用于多账号区分的唯一账户键。
+    /// </summary>
+    /// <remarks>
+    /// Returns
+    /// -------
+    /// string
+    ///     形如 ProviderId:AccountLabel 的稳定键。
+    /// </remarks>
+    public string AccountKey =>
+        string.IsNullOrWhiteSpace(AccountLabel)
+            ? ProviderId
+            : $"{ProviderId}:{AccountLabel}";
 
     /// <summary>
     /// 选取当前最紧缺（已用比例最高）的限额指标，供托盘环与任务栏紧凑显示。

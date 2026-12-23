@@ -1,4 +1,4 @@
-// QuotaLens 应用入口与生命周期编排器，统一驱动四大桌面形态、调度器、更新检查、热键与系统事件。
+// QuotaLens 应用入口与生命周期编排器：窗口懒加载、单一全屏检测、自定义热键与安全退出。
 using System.IO;
 using System.Reflection;
 using System.Windows;
@@ -17,7 +17,7 @@ using QuotaLens.Providers.Demo;
 namespace QuotaLens.App;
 
 /// <summary>
-/// 应用程序宿主类，负责单实例保障与跨模块装配。
+/// 应用程序宿主类，负责单实例保障、按需窗口创建与跨模块装配。
 /// </summary>
 [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "CA1001", Justification = "资源已在 OnExit 生命周期中显式释放。")]
 public partial class App : Application
@@ -33,10 +33,11 @@ public partial class App : Application
     private TrayIconHost _trayHost = null!;
     private GlobalHotkeyService _hotkeyService = null!;
 
-    private FloatingWidgetWindow _floatingWindow = null!;
-    private TrayFlyoutWindow _flyoutWindow = null!;
-    private EdgeDockWindow _dockWindow = null!;
-    private TaskbarOverlayWindow _taskbarWindow = null!;
+    // 仅在启用对应形态时才创建实例，减少首启内存与句柄占用
+    private FloatingWidgetWindow? _floatingWindow;
+    private TrayFlyoutWindow? _flyoutWindow;
+    private EdgeDockWindow? _dockWindow;
+    private TaskbarOverlayWindow? _taskbarWindow;
     private SettingsWindow? _settingsWindow;
 
     private DispatcherTimer _uiRefreshTimer = null!;
@@ -48,16 +49,9 @@ public partial class App : Application
     private AppSettings _settings = null!;
     private bool _temporarilyHiddenByHotkey;
     private bool _hiddenByFullscreen;
+    private int _tickCount;
 
-    /// <summary>
-    /// 启动应用程序并初始化核心服务与当前选定的桌面形态。
-    /// </summary>
-    /// <remarks>
-    /// Parameters
-    /// ----------
-    /// e : StartupEventArgs
-    ///     WPF 启动参数。
-    /// </remarks>
+    /// <inheritdoc />
     protected override void OnStartup(StartupEventArgs e)
     {
         RegisterGlobalExceptionHandlers();
@@ -81,19 +75,6 @@ public partial class App : Application
 
     private void InitializeApplication(StartupEventArgs e)
     {
-
-        _singleInstanceMutex = new Mutex(initiallyOwned: true, "QuotaLens.SingleInstance.Mutex", out var isOwner);
-        if (!isOwner)
-        {
-            MessageBox.Show(
-                "QuotaLens is already running in the system tray.",
-                "QuotaLens",
-                MessageBoxButton.OK,
-                MessageBoxImage.Information);
-            Shutdown();
-            return;
-        }
-
         _settingsStore = new JsonSettingsStore();
         _secretStore = new DpapiSecretStore();
         _settings = _settingsStore.Load();
@@ -102,6 +83,18 @@ public partial class App : Application
         _theme = new ThemeService();
         _loc.Apply(_settings.Language);
         _theme.Apply(_settings.Theme);
+
+        _singleInstanceMutex = new Mutex(initiallyOwned: true, "QuotaLens.SingleInstance.Mutex", out var isOwner);
+        if (!isOwner)
+        {
+            MessageBox.Show(
+                _loc.GetString("AlreadyRunningTip"),
+                _loc.GetString("AppName"),
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
+            Shutdown();
+            return;
+        }
 
         _alertEvaluator = new AlertEvaluator();
         _updateService = new AppUpdateService();
@@ -113,13 +106,11 @@ public partial class App : Application
             refreshAction: () => _scheduler.RefreshAllAsync(),
             openSettingsAction: OpenSettings);
 
-        InitializeWindows();
-
         _trayHost = new TrayIconHost(
             _loc,
             getModes: () => _settings.EnabledModes,
             toggleMode: ToggleDisplayMode,
-            onLeftClick: () => _flyoutWindow.ToggleNearTray(),
+            onLeftClick: () => EnsureFlyoutWindow().ToggleAt(),
             onRefresh: () => _mainViewModel.RefreshCommand.Execute(null),
             onOpenSettings: OpenSettings,
             onSwitchLanguage: SwitchLanguage,
@@ -128,7 +119,7 @@ public partial class App : Application
 
         _hotkeyService = new GlobalHotkeyService();
         _hotkeyService.HotkeyPressed += (_, _) => OnGlobalHotkeyPressed();
-        _ = _hotkeyService.RegisterDefault();
+        _ = _hotkeyService.Register(_settings.GlobalHotkey);
 
         _scheduler = new QuotaScheduler(
             QuotaProviderRegistry.CreateDefaultProviders(),
@@ -144,6 +135,7 @@ public partial class App : Application
 
         ApplyAllSettings();
         _scheduler.Start();
+        _ = MarkLoadedFallbackAsync();
 
         _uiRefreshTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
         _uiRefreshTimer.Tick += OnUiTick;
@@ -161,6 +153,404 @@ public partial class App : Application
         {
             _ = ScheduleSilentUpdateCheckAsync();
         }
+    }
+
+    private async Task MarkLoadedFallbackAsync()
+    {
+        await Task.Delay(TimeSpan.FromSeconds(12)).ConfigureAwait(false);
+        _ = Dispatcher.BeginInvoke(() => _mainViewModel.MarkInitialLoadCompleted(_settings));
+    }
+
+    /// <inheritdoc />
+    protected override void OnExit(ExitEventArgs e)
+    {
+        SystemEvents.PowerModeChanged -= OnPowerModeChanged;
+        SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
+
+        _uiRefreshTimer?.Stop();
+        _hotkeyService?.Dispose();
+        _floatingWindow?.Dispose();
+        _dockWindow?.Dispose();
+        _taskbarWindow?.Dispose();
+        _trayHost?.Dispose();
+
+        // 限制后台调度释放等待时长，防止更新脚本超时
+        if (_scheduler is not null)
+        {
+            var disposeTask = _scheduler.DisposeAsync().AsTask();
+            _ = Task.WhenAny(disposeTask, Task.Delay(1500)).GetAwaiter().GetResult();
+        }
+
+        _singleInstanceMutex?.Dispose();
+        base.OnExit(e);
+    }
+
+    private TrayFlyoutWindow EnsureFlyoutWindow() => _flyoutWindow ??= new TrayFlyoutWindow(_mainViewModel);
+
+    private FloatingWidgetWindow EnsureFloatingWindow() => _floatingWindow ??= new FloatingWidgetWindow(
+        _mainViewModel,
+        onPositionChanged: (left, top) =>
+        {
+            _settings.FloatingLeft = left;
+            _settings.FloatingTop = top;
+            _settingsStore.Save(_settings);
+        },
+        onLayerChanged: layer =>
+        {
+            _settings.FloatingLayer = layer;
+            _settingsStore.Save(_settings);
+            _floatingWindow?.ApplySettings(_settings);
+        },
+        onClickThroughChanged: clickThrough =>
+        {
+            _settings.FloatingClickThrough = clickThrough;
+            _settingsStore.Save(_settings);
+            _floatingWindow?.ApplySettings(_settings);
+        },
+        onEnsureTray: EnsureTrayEnabled,
+        onHideRequested: () => ToggleDisplayMode(DisplayModeFlags.Floating));
+
+    private EdgeDockWindow EnsureDockWindow() => _dockWindow ??= new EdgeDockWindow(
+        _mainViewModel,
+        EnsureTrayEnabled,
+        ExitApplication);
+
+    private TaskbarOverlayWindow EnsureTaskbarWindow() => _taskbarWindow ??= new TaskbarOverlayWindow(
+        _mainViewModel,
+        onClicked: anchor => EnsureFlyoutWindow().ToggleAt(anchor),
+        onEnsureTray: EnsureTrayEnabled,
+        onExit: ExitApplication,
+        onStyleChanged: style =>
+        {
+            _settings.TaskbarStyle = style;
+            _settingsStore.Save(_settings);
+            _taskbarWindow?.Configure(
+                enabled: _settings.EnabledModes.HasFlag(DisplayModeFlags.TaskbarOverlay) && !_temporarilyHiddenByHotkey,
+                anchor: _settings.TaskbarAnchor,
+                style: _settings.TaskbarStyle,
+                offsetPx: _settings.TaskbarOffsetPx,
+                fullscreenSuppressed: _hiddenByFullscreen);
+        },
+        onOffsetChanged: offset =>
+        {
+            _settings.TaskbarOffsetPx = offset;
+            _settingsStore.Save(_settings);
+        });
+
+    private void ApplyAllSettings()
+    {
+        _settings.Normalize();
+        _loc.Apply(_settings.Language);
+        _theme.Apply(_settings.Theme);
+        StartupManager.SetEnabled(_settings.LaunchAtStartup);
+        _ = _hotkeyService.Register(_settings.GlobalHotkey);
+
+        _trayHost.IsVisible = _settings.EnabledModes.HasFlag(DisplayModeFlags.Tray);
+        _trayHost.RebuildMenu();
+
+        ApplyWindowVisibility();
+        _mainViewModel.RebuildCards(_settings);
+        UpdateTraySummary();
+    }
+
+    private void ApplyWindowVisibility()
+    {
+        var suppressed = _temporarilyHiddenByHotkey || _hiddenByFullscreen;
+
+        if (_settings.EnabledModes.HasFlag(DisplayModeFlags.Floating) && !suppressed)
+        {
+            var win = EnsureFloatingWindow();
+            win.ApplySettings(_settings);
+            if (!win.IsVisible)
+            {
+                win.Show();
+            }
+        }
+        else
+        {
+            _floatingWindow?.Hide();
+        }
+
+        if (_settings.EnabledModes.HasFlag(DisplayModeFlags.EdgeDock) && !suppressed)
+        {
+            EnsureDockWindow().ApplySettings(_settings);
+        }
+        else
+        {
+            _dockWindow?.DeactivateDock();
+        }
+
+        if (_settings.EnabledModes.HasFlag(DisplayModeFlags.TaskbarOverlay))
+        {
+            EnsureTaskbarWindow().Configure(
+                enabled: !_temporarilyHiddenByHotkey,
+                anchor: _settings.TaskbarAnchor,
+                style: _settings.TaskbarStyle,
+                offsetPx: _settings.TaskbarOffsetPx,
+                fullscreenSuppressed: _hiddenByFullscreen);
+        }
+        else
+        {
+            _taskbarWindow?.Configure(
+                enabled: false,
+                anchor: _settings.TaskbarAnchor,
+                style: _settings.TaskbarStyle,
+                offsetPx: _settings.TaskbarOffsetPx,
+                fullscreenSuppressed: true);
+        }
+    }
+
+    private void ToggleDisplayMode(DisplayModeFlags flag)
+    {
+        if (_settings.EnabledModes.HasFlag(flag))
+        {
+            _settings.EnabledModes &= ~flag;
+        }
+        else
+        {
+            _settings.EnabledModes |= flag;
+        }
+
+        _settings.Normalize();
+        _settingsStore.Save(_settings);
+        _temporarilyHiddenByHotkey = false;
+        ApplyAllSettings();
+    }
+
+    private void EnsureTrayEnabled()
+    {
+        if (_settings.EnabledModes.HasFlag(DisplayModeFlags.Tray))
+        {
+            return;
+        }
+
+        _settings.EnabledModes |= DisplayModeFlags.Tray;
+        _settingsStore.Save(_settings);
+        ApplyAllSettings();
+    }
+
+    private void SwitchLanguage(AppLanguage language)
+    {
+        _settings.Language = language;
+        _settingsStore.Save(_settings);
+        _loc.Apply(language);
+    }
+
+    private void OnGlobalHotkeyPressed()
+    {
+        if (_settings.FloatingClickThrough && _settings.EnabledModes.HasFlag(DisplayModeFlags.Floating))
+        {
+            _settings.FloatingClickThrough = false;
+            _settingsStore.Save(_settings);
+            _floatingWindow?.ApplySettings(_settings);
+            return;
+        }
+
+        _temporarilyHiddenByHotkey = !_temporarilyHiddenByHotkey;
+        ApplyWindowVisibility();
+    }
+
+    private void OnSnapshotUpdated(object? sender, QuotaSnapshot snapshot)
+    {
+        Dispatcher.BeginInvoke(() =>
+        {
+            _mainViewModel.UpsertSnapshot(snapshot, _settings);
+            UpdateTraySummary();
+
+            var alerts = _alertEvaluator.Evaluate(snapshot, _settings, DateTimeOffset.UtcNow);
+            foreach (var alert in alerts)
+            {
+                DispatchAlert(alert);
+            }
+        });
+    }
+
+    private void DispatchAlert(QuotaAlert alert)
+    {
+        switch (alert.Kind)
+        {
+            case AlertKind.LowQuota:
+                _trayHost.Notify(
+                    _loc.GetString("AlertLowTitle"),
+                    $"{alert.ProviderName} ({alert.MeterLabel}): {alert.RemainingPercent:0}%",
+                    isWarning: true);
+                break;
+            case AlertKind.IdleResetWaste:
+                var resetText = alert.TimeUntilReset is { } span
+                    ? QuotaPaceCalculator.FormatCompactDuration(span, _loc.IsChinese)
+                    : string.Empty;
+                _trayHost.Notify(
+                    _loc.GetString("AlertIdleTitle"),
+                    $"{alert.ProviderName} ({alert.MeterLabel}): {alert.RemainingPercent:0}% · {resetText}",
+                    isWarning: false);
+                break;
+            case AlertKind.AuthExpired:
+                _trayHost.Notify(
+                    _loc.GetString("AlertAuthTitle"),
+                    alert.ProviderName,
+                    isWarning: true);
+                break;
+        }
+    }
+
+    private void UpdateTraySummary()
+    {
+        var (remaining, tooltip) = _mainViewModel.GetTraySummary(_settings);
+        _trayHost.UpdateMetric(remaining, tooltip);
+    }
+
+    private void OnUiTick(object? sender, EventArgs e)
+    {
+        _tickCount++;
+
+        // 集中检测全屏状态并广播给全部窗口，消除重复定时器 P/Invoke
+        var shouldHide = _settings.HideInFullscreen && TaskbarAndScreenService.IsFullscreenAppActive();
+        if (shouldHide != _hiddenByFullscreen)
+        {
+            _hiddenByFullscreen = shouldHide;
+            _taskbarWindow?.SetFullscreenSuppressed(shouldHide);
+            ApplyWindowVisibility();
+        }
+
+        if (_tickCount % 15 == 0)
+        {
+            _mainViewModel.RebuildCards(_settings);
+        }
+
+        if (_settings.AutoCheckUpdates && DateTimeOffset.UtcNow - _lastUpdateCheckUtc >= TimeSpan.FromHours(12))
+        {
+            _ = CheckForUpdateCoreAsync(silent: true, CancellationToken.None);
+        }
+    }
+
+    private async Task ScheduleSilentUpdateCheckAsync()
+    {
+        await Task.Delay(TimeSpan.FromSeconds(15)).ConfigureAwait(false);
+        await CheckForUpdateCoreAsync(silent: true, CancellationToken.None).ConfigureAwait(false);
+    }
+
+    private async Task<UpdateCheckResult> CheckForUpdateCoreAsync(bool silent, CancellationToken cancellationToken)
+    {
+        var result = await _updateService
+            .CheckForUpdateAsync(_currentVersion, _isPortableBuild, cancellationToken)
+            .ConfigureAwait(false);
+
+        // 网络失败仅延迟 10 分钟后允许重试，避免静默锁死 12 小时
+        _lastUpdateCheckUtc = result.Status == UpdateCheckStatus.Error
+            ? DateTimeOffset.UtcNow - TimeSpan.FromHours(11.8)
+            : DateTimeOffset.UtcNow;
+
+        if (result.Status == UpdateCheckStatus.UpdateAvailable)
+        {
+            if (silent && string.Equals(result.TagName, _settings.SkippedUpdateTag, StringComparison.OrdinalIgnoreCase))
+            {
+                return result;
+            }
+
+            _availableUpdate = result;
+            _ = Dispatcher.BeginInvoke(() =>
+            {
+                _mainViewModel.SetAvailableUpdate(result.TagName);
+                _trayHost.RebuildMenu();
+            });
+        }
+        else if (result.Status == UpdateCheckStatus.UpToDate)
+        {
+            _availableUpdate = null;
+            _ = Dispatcher.BeginInvoke(() =>
+            {
+                _mainViewModel.SetAvailableUpdate(null);
+                _trayHost.RebuildMenu();
+            });
+        }
+
+        return result;
+    }
+
+    private async Task<bool> InstallUpdateCoreAsync(
+        UpdateCheckResult update,
+        IProgress<double> progress,
+        CancellationToken cancellationToken)
+    {
+        var stagedDir = await _updateService
+            .DownloadVerifyAndExtractAsync(update, progress, _settings.GitHubMirrorPrefix, cancellationToken)
+            .ConfigureAwait(false);
+
+        var launched = SelfUpdater.LaunchApplyScript(stagedDir, _isPortableBuild);
+        if (launched)
+        {
+            _ = Dispatcher.BeginInvoke(Shutdown);
+        }
+
+        return launched;
+    }
+
+    private static Version ResolveCurrentVersion()
+    {
+        var entry = Assembly.GetEntryAssembly();
+        var infoAttr = entry?.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
+        if (AppUpdateService.ParseVersionTag(infoAttr) is { } parsed)
+        {
+            return parsed;
+        }
+
+        return entry?.GetName().Version ?? new Version(0, 2, 0);
+    }
+
+    private void OnPowerModeChanged(object sender, PowerModeChangedEventArgs e)
+    {
+        if (e.Mode == PowerModes.Resume)
+        {
+            _ = _scheduler.RefreshAllAsync();
+        }
+    }
+
+    private void OnUserPreferenceChanged(object sender, UserPreferenceChangedEventArgs e)
+    {
+        if (e.Category == UserPreferenceCategory.General && _settings.Theme == AppThemeMode.System)
+        {
+            Dispatcher.BeginInvoke(() => _theme.Apply(AppThemeMode.System));
+        }
+    }
+
+    private void OpenSettings()
+    {
+        if (_settingsWindow is { IsVisible: true })
+        {
+            _settingsWindow.Activate();
+            return;
+        }
+
+        _settingsWindow = new SettingsWindow(
+            _settings,
+            _secretStore,
+            _loc,
+            _theme,
+            saved =>
+            {
+                _settingsStore.Save(saved);
+                _temporarilyHiddenByHotkey = false;
+                ApplyAllSettings();
+                _ = _scheduler.RefreshAllAsync();
+            },
+            _currentVersion,
+            _isPortableBuild,
+            _availableUpdate,
+            ct => CheckForUpdateCoreAsync(silent: false, ct),
+            InstallUpdateCoreAsync,
+            skippedTag =>
+            {
+                _settings.SkippedUpdateTag = skippedTag;
+                _settingsStore.Save(_settings);
+                _availableUpdate = null;
+                _mainViewModel.SetAvailableUpdate(null);
+                _trayHost.RebuildMenu();
+            },
+            () => _mainViewModel.BuildDiagnosticsReport(_currentVersion, _isPortableBuild),
+            () => _hotkeyService.IsRegistered);
+        _settingsWindow.Closed += (_, _) => _settingsWindow = null;
+        _settingsWindow.Show();
+        _settingsWindow.Activate();
     }
 
     private void RegisterGlobalExceptionHandlers()
@@ -218,360 +608,5 @@ public partial class App : Application
         }
     }
 
-    /// <summary>
-    /// 退出时确保注销 AppBar、热键、托盘图标与后台调度任务。
-    /// </summary>
-    /// <remarks>
-    /// Parameters
-    /// ----------
-    /// e : ExitEventArgs
-    ///     WPF 退出参数。
-    /// </remarks>
-    protected override void OnExit(ExitEventArgs e)
-    {
-        SystemEvents.PowerModeChanged -= OnPowerModeChanged;
-        SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
-
-        _uiRefreshTimer?.Stop();
-        _hotkeyService?.Dispose();
-        _dockWindow?.Dispose();
-        _taskbarWindow?.Dispose();
-        _trayHost?.Dispose();
-
-        if (_scheduler is not null)
-        {
-            _scheduler.DisposeAsync().AsTask().GetAwaiter().GetResult();
-        }
-
-        _singleInstanceMutex?.Dispose();
-        base.OnExit(e);
-    }
-
-    private void InitializeWindows()
-    {
-        _flyoutWindow = new TrayFlyoutWindow(_mainViewModel);
-        _dockWindow = new EdgeDockWindow(_mainViewModel, EnsureTrayEnabled, ExitApplication);
-        _taskbarWindow = new TaskbarOverlayWindow(
-            _mainViewModel,
-            onClicked: () => _flyoutWindow.ToggleNearTray(),
-            onEnsureTray: EnsureTrayEnabled,
-            onExit: ExitApplication);
-        _floatingWindow = new FloatingWidgetWindow(
-            _mainViewModel,
-            onPositionChanged: (left, top) =>
-            {
-                _settings.FloatingLeft = left;
-                _settings.FloatingTop = top;
-                _settingsStore.Save(_settings);
-            },
-            onTopmostChanged: topmost =>
-            {
-                _settings.FloatingAlwaysOnTop = topmost;
-                _settingsStore.Save(_settings);
-                _floatingWindow.ApplySettings(_settings);
-            },
-            onClickThroughChanged: clickThrough =>
-            {
-                _settings.FloatingClickThrough = clickThrough;
-                _settingsStore.Save(_settings);
-                _floatingWindow.ApplySettings(_settings);
-            },
-            onHideRequested: () => ToggleDisplayMode(DisplayModeFlags.Floating));
-    }
-
-    private void ApplyAllSettings()
-    {
-        _settings.Normalize();
-        _loc.Apply(_settings.Language);
-        _theme.Apply(_settings.Theme);
-        StartupManager.SetEnabled(_settings.LaunchAtStartup);
-
-        _trayHost.IsVisible = _settings.EnabledModes.HasFlag(DisplayModeFlags.Tray);
-        _trayHost.RebuildMenu();
-
-        ApplyWindowVisibility();
-        _mainViewModel.RebuildCards(_settings);
-        UpdateTraySummary();
-    }
-
-    private void ApplyWindowVisibility()
-    {
-        var suppressed = _temporarilyHiddenByHotkey || _hiddenByFullscreen;
-
-        if (_settings.EnabledModes.HasFlag(DisplayModeFlags.Floating) && !suppressed)
-        {
-            _floatingWindow.ApplySettings(_settings);
-            if (!_floatingWindow.IsVisible)
-            {
-                _floatingWindow.Show();
-            }
-        }
-        else
-        {
-            _floatingWindow.Hide();
-        }
-
-        if (_settings.EnabledModes.HasFlag(DisplayModeFlags.EdgeDock) && !suppressed)
-        {
-            _dockWindow.ApplySettings(_settings);
-        }
-        else
-        {
-            _dockWindow.DeactivateDock();
-        }
-
-        _taskbarWindow.Configure(
-            enabled: _settings.EnabledModes.HasFlag(DisplayModeFlags.TaskbarOverlay) && !_temporarilyHiddenByHotkey,
-            compact: _settings.TaskbarCompact,
-            hideInFullscreen: _settings.HideInFullscreen);
-    }
-
-    private void ToggleDisplayMode(DisplayModeFlags flag)
-    {
-        if (_settings.EnabledModes.HasFlag(flag))
-        {
-            _settings.EnabledModes &= ~flag;
-        }
-        else
-        {
-            _settings.EnabledModes |= flag;
-        }
-
-        _settings.Normalize();
-        _settingsStore.Save(_settings);
-        _temporarilyHiddenByHotkey = false;
-        ApplyAllSettings();
-    }
-
-    private void EnsureTrayEnabled()
-    {
-        if (_settings.EnabledModes.HasFlag(DisplayModeFlags.Tray))
-        {
-            return;
-        }
-
-        _settings.EnabledModes |= DisplayModeFlags.Tray;
-        _settingsStore.Save(_settings);
-        ApplyAllSettings();
-    }
-
-    private void SwitchLanguage(AppLanguage language)
-    {
-        _settings.Language = language;
-        _settingsStore.Save(_settings);
-        _loc.Apply(language);
-    }
-
-    private void OnGlobalHotkeyPressed()
-    {
-        // 若悬浮窗当前开启了点击穿透，则优先解除穿透方便用户立刻拖拽操作
-        if (_settings.FloatingClickThrough && _settings.EnabledModes.HasFlag(DisplayModeFlags.Floating))
-        {
-            _settings.FloatingClickThrough = false;
-            _settingsStore.Save(_settings);
-            _floatingWindow.ApplySettings(_settings);
-            return;
-        }
-
-        _temporarilyHiddenByHotkey = !_temporarilyHiddenByHotkey;
-        ApplyWindowVisibility();
-    }
-
-    private void OnSnapshotUpdated(object? sender, QuotaSnapshot snapshot)
-    {
-        Dispatcher.BeginInvoke(() =>
-        {
-            _mainViewModel.UpsertSnapshot(snapshot, _settings);
-            UpdateTraySummary();
-
-            var alerts = _alertEvaluator.Evaluate(snapshot, _settings, DateTimeOffset.UtcNow);
-            foreach (var alert in alerts)
-            {
-                DispatchAlert(alert);
-            }
-        });
-    }
-
-    private void DispatchAlert(QuotaAlert alert)
-    {
-        switch (alert.Kind)
-        {
-            case AlertKind.LowQuota:
-                _trayHost.Notify(
-                    _loc.GetString("AlertLowTitle"),
-                    $"{alert.ProviderName} ({alert.MeterLabel}): {alert.RemainingPercent:0}%",
-                    isWarning: true);
-                break;
-            case AlertKind.IdleResetWaste:
-                var resetText = alert.TimeUntilReset is { } span
-                    ? QuotaPaceCalculator.FormatCompactDuration(span, _loc.IsChinese)
-                    : string.Empty;
-                _trayHost.Notify(
-                    _loc.GetString("AlertIdleTitle"),
-                    $"{alert.ProviderName} ({alert.MeterLabel}): {alert.RemainingPercent:0}% · {resetText}",
-                    isWarning: false);
-                break;
-            case AlertKind.AuthExpired:
-                _trayHost.Notify(
-                    _loc.GetString("AlertAuthTitle"),
-                    alert.ProviderName,
-                    isWarning: true);
-                break;
-        }
-    }
-
-    private void UpdateTraySummary()
-    {
-        var (remaining, tooltip) = _mainViewModel.GetTraySummary();
-        _trayHost.UpdateMetric(remaining, tooltip);
-    }
-
-    private int _tickCount;
-
-    private void OnUiTick(object? sender, EventArgs e)
-    {
-        _tickCount++;
-
-        if (_settings.HideInFullscreen)
-        {
-            var isFullscreen = TaskbarAndScreenService.IsFullscreenAppActive();
-            if (isFullscreen != _hiddenByFullscreen)
-            {
-                _hiddenByFullscreen = isFullscreen;
-                ApplyWindowVisibility();
-            }
-        }
-        else if (_hiddenByFullscreen)
-        {
-            _hiddenByFullscreen = false;
-            ApplyWindowVisibility();
-        }
-
-        // 每 30 秒刷新本地倒计时与消耗节奏刻度线，不触发额外网络请求
-        if (_tickCount % 15 == 0)
-        {
-            _mainViewModel.RebuildCards(_settings);
-        }
-
-        if (_settings.AutoCheckUpdates && DateTimeOffset.UtcNow - _lastUpdateCheckUtc >= TimeSpan.FromHours(12))
-        {
-            _ = CheckForUpdateCoreAsync(CancellationToken.None);
-        }
-    }
-
-    private async Task ScheduleSilentUpdateCheckAsync()
-    {
-        await Task.Delay(TimeSpan.FromSeconds(15)).ConfigureAwait(false);
-        await CheckForUpdateCoreAsync(CancellationToken.None).ConfigureAwait(false);
-    }
-
-    private async Task<UpdateCheckResult> CheckForUpdateCoreAsync(CancellationToken cancellationToken)
-    {
-        _lastUpdateCheckUtc = DateTimeOffset.UtcNow;
-        var result = await _updateService
-            .CheckForUpdateAsync(_currentVersion, _isPortableBuild, cancellationToken)
-            .ConfigureAwait(false);
-
-        if (result.Status == UpdateCheckStatus.UpdateAvailable)
-        {
-            _availableUpdate = result;
-            _ = Dispatcher.BeginInvoke(() =>
-            {
-                _mainViewModel.SetAvailableUpdate(result.TagName);
-                _trayHost.RebuildMenu();
-            });
-        }
-        else if (result.Status == UpdateCheckStatus.UpToDate)
-        {
-            _availableUpdate = null;
-            _ = Dispatcher.BeginInvoke(() =>
-            {
-                _mainViewModel.SetAvailableUpdate(null);
-                _trayHost.RebuildMenu();
-            });
-        }
-
-        return result;
-    }
-
-    private async Task<bool> InstallUpdateCoreAsync(
-        UpdateCheckResult update,
-        IProgress<double> progress,
-        CancellationToken cancellationToken)
-    {
-        var stagedDir = await _updateService
-            .DownloadVerifyAndExtractAsync(update, progress, cancellationToken)
-            .ConfigureAwait(false);
-
-        var launched = SelfUpdater.LaunchApplyScript(stagedDir, _isPortableBuild);
-        if (launched)
-        {
-            _ = Dispatcher.BeginInvoke(Shutdown);
-        }
-
-        return launched;
-    }
-
-    private static Version ResolveCurrentVersion()
-    {
-        var entry = Assembly.GetEntryAssembly();
-        var infoAttr = entry?.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
-        if (AppUpdateService.ParseVersionTag(infoAttr) is { } parsed)
-        {
-            return parsed;
-        }
-
-        return entry?.GetName().Version ?? new Version(0, 1, 0);
-    }
-
-    private void OnPowerModeChanged(object sender, PowerModeChangedEventArgs e)
-    {
-        if (e.Mode == PowerModes.Resume)
-        {
-            _ = _scheduler.RefreshAllAsync();
-        }
-    }
-
-    private void OnUserPreferenceChanged(object sender, UserPreferenceChangedEventArgs e)
-    {
-        if (e.Category == UserPreferenceCategory.General && _settings.Theme == AppThemeMode.System)
-        {
-            Dispatcher.BeginInvoke(() => _theme.Apply(AppThemeMode.System));
-        }
-    }
-
-    private void OpenSettings()
-    {
-        if (_settingsWindow is { IsVisible: true })
-        {
-            _settingsWindow.Activate();
-            return;
-        }
-
-        _settingsWindow = new SettingsWindow(
-            _settings,
-            _secretStore,
-            _loc,
-            _theme,
-            saved =>
-            {
-                _settingsStore.Save(saved);
-                _temporarilyHiddenByHotkey = false;
-                ApplyAllSettings();
-                _ = _scheduler.RefreshAllAsync();
-            },
-            _currentVersion,
-            _isPortableBuild,
-            _availableUpdate,
-            CheckForUpdateCoreAsync,
-            InstallUpdateCoreAsync);
-        _settingsWindow.Closed += (_, _) => _settingsWindow = null;
-        _settingsWindow.Show();
-        _settingsWindow.Activate();
-    }
-
-    private void ExitApplication()
-    {
-        Shutdown();
-    }
+    private void ExitApplication() => Shutdown();
 }

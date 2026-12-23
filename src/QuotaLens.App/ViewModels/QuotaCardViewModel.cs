@@ -1,6 +1,7 @@
-// 服务商卡片与单项配额指标视图模型，支持中英文动态重算与进度条时间刻度线。
+// 服务商卡片、任务栏微型项与诊断条目视图模型，支持中英文动态重算与圆弧进度路径。
 using System.Collections.ObjectModel;
 using System.Globalization;
+using System.Windows;
 using System.Windows.Media;
 using QuotaLens.App.Services;
 using QuotaLens.Core.Models;
@@ -9,30 +10,11 @@ using QuotaLens.Core.Services;
 namespace QuotaLens.App.ViewModels;
 
 /// <summary>
-/// 供进度条与时间刻度线复用的百分比宽度换算器。
+/// 供进度条复用的百分比宽度换算器。
 /// </summary>
 public sealed class PercentToWidthConverter : System.Windows.Data.IMultiValueConverter
 {
-    /// <summary>
-    /// 按容器宽度与百分比（0 到 100）计算像素宽度。
-    /// </summary>
-    /// <remarks>
-    /// Parameters
-    /// ----------
-    /// values : object[]
-    ///     依次为容器实际宽度与百分比数值。
-    /// targetType : Type
-    ///     目标类型。
-    /// parameter : object
-    ///     附加参数（未使用）。
-    /// culture : CultureInfo
-    ///     区域信息。
-    ///
-    /// Returns
-    /// -------
-    /// object
-    ///     对应的像素宽度值。
-    /// </remarks>
+    /// <inheritdoc />
     public object Convert(object[] values, Type targetType, object parameter, CultureInfo culture)
     {
         if (values.Length < 2
@@ -54,23 +36,17 @@ public sealed class PercentToWidthConverter : System.Windows.Data.IMultiValueCon
         return Math.Clamp(width * Math.Clamp(pct, 0.0, 100.0) / 100.0, 0.0, width);
     }
 
-    /// <summary>
-    /// 不支持反向绑定转换。
-    /// </summary>
-    public object[] ConvertBack(object value, Type[] targetTypes, object parameter, CultureInfo culture)
-    {
+    /// <inheritdoc />
+    public object[] ConvertBack(object value, Type[] targetTypes, object parameter, CultureInfo culture) =>
         throw new NotSupportedException();
-    }
 }
 
 /// <summary>
-/// 供时间刻度线按百分比定位水平偏移量的换算器。
+/// 供余量高亮尾段按百分比定位水平偏移量的换算器。
 /// </summary>
 public sealed class PercentToMarginConverter : System.Windows.Data.IMultiValueConverter
 {
-    /// <summary>
-    /// 计算垂直刻度线的左外边距。
-    /// </summary>
+    /// <inheritdoc />
     public object Convert(object[] values, Type targetType, object parameter, CultureInfo culture)
     {
         if (values.Length < 2
@@ -78,20 +54,90 @@ public sealed class PercentToMarginConverter : System.Windows.Data.IMultiValueCo
             || double.IsNaN(width)
             || width <= 0)
         {
-            return new System.Windows.Thickness(0);
+            return new Thickness(0);
         }
 
         var pct = values[1] is double d ? d : 0.0;
         var left = Math.Clamp(width * Math.Clamp(pct, 0.0, 100.0) / 100.0, 0.0, width);
-        return new System.Windows.Thickness(left, 0, 0, 0);
+        return new Thickness(left, 0, 0, 0);
     }
 
-    /// <summary>
-    /// 不支持反向绑定转换。
-    /// </summary>
-    public object[] ConvertBack(object value, Type[] targetTypes, object parameter, CultureInfo culture)
-    {
+    /// <inheritdoc />
+    public object[] ConvertBack(object value, Type[] targetTypes, object parameter, CultureInfo culture) =>
         throw new NotSupportedException();
+}
+
+/// <summary>
+/// 供任务栏三种透明风格共享的微型指标模型。
+/// </summary>
+public sealed class TaskbarStripItemViewModel
+{
+    /// <summary>
+    /// 基于服务商快照构建任务栏紧凑展示项。
+    /// </summary>
+    public TaskbarStripItemViewModel(QuotaSnapshot snapshot)
+    {
+        ShortName = QuotaCardViewModel.GetShortName(snapshot.DisplayName);
+        TinyLetter = ShortName.Length > 0 ? ShortName[..1] : "A";
+        AccentBrush = QuotaMeterItemViewModel.CreateFrozenBrush(snapshot.AccentColorHex);
+
+        var critical = snapshot.Status == ProviderFetchStatus.Ok ? snapshot.GetMostCriticalMeter() : null;
+        var rem = critical?.RemainingPercent;
+        RemainingPercent = rem ?? 0.0;
+        PercentText = rem is { } p ? $"{p:0}%" : "--";
+        BarWidth = Math.Clamp(44.0 * RemainingPercent / 100.0, 0.0, 44.0);
+        RingGeometry = BuildArcGeometry(center: 8.5, radius: 6.5, percent: RemainingPercent);
+    }
+
+    public string ShortName { get; }
+
+    public string TinyLetter { get; }
+
+    public string PercentText { get; }
+
+    public double RemainingPercent { get; }
+
+    public double BarWidth { get; }
+
+    public Brush AccentBrush { get; }
+
+    public Geometry RingGeometry { get; }
+
+    private static Geometry BuildArcGeometry(double center, double radius, double percent)
+    {
+        var clamped = Math.Clamp(percent, 0.0, 100.0);
+        if (clamped <= 0.5)
+        {
+            return Geometry.Empty;
+        }
+
+        if (clamped >= 99.5)
+        {
+            var full = new EllipseGeometry(new Point(center, center), radius, radius);
+            full.Freeze();
+            return full;
+        }
+
+        var angleRad = (clamped / 100.0 * 360.0 - 90.0) * Math.PI / 180.0;
+        var start = new Point(center, center - radius);
+        var end = new Point(center + radius * Math.Cos(angleRad), center + radius * Math.Sin(angleRad));
+
+        var geometry = new StreamGeometry();
+        using (var ctx = geometry.Open())
+        {
+            ctx.BeginFigure(start, isFilled: false, isClosed: false);
+            ctx.ArcTo(
+                end,
+                new Size(radius, radius),
+                rotationAngle: 0,
+                isLargeArc: clamped > 50.0,
+                sweepDirection: SweepDirection.Clockwise,
+                isStroked: true,
+                isSmoothJoin: true);
+        }
+
+        geometry.Freeze();
+        return geometry;
     }
 }
 
@@ -103,16 +149,6 @@ public sealed class QuotaMeterItemViewModel
     /// <summary>
     /// 基于领域指标与当前时间构建展示模型。
     /// </summary>
-    /// <remarks>
-    /// Parameters
-    /// ----------
-    /// meter : QuotaMeter
-    ///     核心配额指标。
-    /// loc : LocalizationService
-    ///     本地化服务。
-    /// nowUtc : DateTimeOffset
-    ///     当前 UTC 时间。
-    /// </remarks>
     public QuotaMeterItemViewModel(
         QuotaMeter meter,
         LocalizationService loc,
@@ -303,23 +339,12 @@ public sealed class QuotaCardViewModel
     /// <summary>
     /// 基于配额快照构造服务商卡片视图模型。
     /// </summary>
-    /// <remarks>
-    /// Parameters
-    /// ----------
-    /// snapshot : QuotaSnapshot
-    ///     核心配额快照。
-    /// loc : LocalizationService
-    ///     本地化服务。
-    /// nowUtc : DateTimeOffset
-    ///     当前 UTC 时间。
-    /// isRecommended : bool
-    ///     是否为当前多平台中推荐优先使用的账号。
-    /// </remarks>
     public QuotaCardViewModel(
         QuotaSnapshot snapshot,
         LocalizationService loc,
         DateTimeOffset nowUtc,
-        bool isRecommended)
+        bool isRecommended,
+        bool showZeroCredits)
     {
         ProviderId = snapshot.ProviderId;
         DisplayName = snapshot.DisplayName;
@@ -342,23 +367,28 @@ public sealed class QuotaCardViewModel
             _ => loc.GetString("StatusPending"),
         };
 
-        StatusDetail = snapshot.StatusDetail;
+        StatusDetail = !string.IsNullOrWhiteSpace(snapshot.StatusMessageKey)
+            ? loc.GetString(snapshot.StatusMessageKey)
+            : snapshot.StatusDetail;
         HasDetail = !string.IsNullOrWhiteSpace(StatusDetail);
 
-        var critical = snapshot.GetMostCriticalMeter();
-        CompactSummary = IsHealthy && critical?.RemainingPercent is { } rem
-            ? $"{ShortName(snapshot.DisplayName)} {rem:0}%"
-            : $"{ShortName(snapshot.DisplayName)} --";
+        var filteredMeters = snapshot.Meters
+            .Where(m => showZeroCredits
+                || m.Kind != QuotaMeterKind.CreditBalance
+                || m.IsUnlimited
+                || (m.BalanceAmount ?? 0m) != 0m
+                || !string.Equals(m.Id, "credits", StringComparison.OrdinalIgnoreCase))
+            .ToArray();
 
-        var distinctGroups = snapshot.Meters
+        var distinctGroups = filteredMeters
             .Select(m => m.GroupName)
             .Where(g => !string.IsNullOrWhiteSpace(g))
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .Count();
         var showGroupHeaders = distinctGroups >= 2;
         var lastGroup = string.Empty;
-        var meterItems = new List<QuotaMeterItemViewModel>(snapshot.Meters.Count);
-        foreach (var meter in snapshot.Meters)
+        var meterItems = new List<QuotaMeterItemViewModel>(filteredMeters.Length);
+        foreach (var meter in filteredMeters)
         {
             string? header = null;
             if (showGroupHeaders
@@ -397,39 +427,19 @@ public sealed class QuotaCardViewModel
 
     public string? SourceChannel { get; }
 
-    public string CompactSummary { get; }
-
     public Brush AccentBrush { get; }
 
     public ObservableCollection<QuotaMeterItemViewModel> Meters { get; }
 
-    private static string ShortName(string displayName)
+    internal static string GetShortName(string displayName)
     {
-        if (displayName.StartsWith("ChatGPT", StringComparison.OrdinalIgnoreCase))
-        {
-            return "GPT";
-        }
-
-        if (displayName.StartsWith("Gemini", StringComparison.OrdinalIgnoreCase))
-        {
-            return "GEM";
-        }
-
-        if (displayName.StartsWith("Claude", StringComparison.OrdinalIgnoreCase))
-        {
-            return "CLD";
-        }
-
-        if (displayName.StartsWith("DeepSeek", StringComparison.OrdinalIgnoreCase))
-        {
-            return "DS";
-        }
-
-        if (displayName.StartsWith("GLM", StringComparison.OrdinalIgnoreCase))
-        {
-            return "GLM";
-        }
-
-        return displayName.Length > 4 ? displayName[..4].ToUpperInvariant() : displayName.ToUpperInvariant();
+        if (displayName.StartsWith("ChatGPT", StringComparison.OrdinalIgnoreCase)) return "GPT";
+        if (displayName.StartsWith("Gemini", StringComparison.OrdinalIgnoreCase)) return "GEM";
+        if (displayName.StartsWith("Claude", StringComparison.OrdinalIgnoreCase)) return "CLD";
+        if (displayName.StartsWith("DeepSeek", StringComparison.OrdinalIgnoreCase)) return "DS";
+        if (displayName.StartsWith("OpenRouter", StringComparison.OrdinalIgnoreCase)) return "OR";
+        if (displayName.StartsWith("GLM", StringComparison.OrdinalIgnoreCase)) return "GLM";
+        if (displayName.StartsWith("Kimi", StringComparison.OrdinalIgnoreCase)) return "KMI";
+        return displayName.Length > 3 ? displayName[..3].ToUpperInvariant() : displayName.ToUpperInvariant();
     }
 }

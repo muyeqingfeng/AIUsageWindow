@@ -30,9 +30,13 @@ A native, lightweight, open-source Windows desktop companion built with **.NET 1
 
 | Provider | Channel | Status |
 | :--- | :--- | :--- |
-| **ChatGPT / Codex** | Reads `~/.codex/auth.json` (or DPAPI token override) and queries usage windows | Implemented |
+| **ChatGPT / Codex** | Auto-reads `~/.codex/auth.json` (or DPAPI token override) | Implemented |
 | **Gemini / Antigravity** | Auto-detects official `agy usage --json` CLI, falls back to `~/.gemini/oauth_creds.json` | Implemented |
-| **Claude Code / DeepSeek / GLM / Kimi / MiniMax / OpenRouter / Copilot / Cursor** | Extensible `IQuotaProvider` plugin architecture | Roadmap (Demo previews built in) |
+| **Claude Code** | Auto-reads `~/.claude/.credentials.json` (or DPAPI token override) | Implemented |
+| **DeepSeek API** | Official balance API (DPAPI API key) | Implemented |
+| **OpenRouter** | Official credits API (DPAPI API key) | Implemented |
+| **GLM Coding Plan** | Official quota limit API (DPAPI API key) | Implemented |
+| **Kimi API** | Official Moonshot balance API (DPAPI API key) | Implemented |
 
 > Turn on **Enable demo providers** in Settings to preview all layouts without real credentials.
 

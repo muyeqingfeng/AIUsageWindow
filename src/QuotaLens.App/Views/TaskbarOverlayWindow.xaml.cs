@@ -1,45 +1,51 @@
-// Win32 任务栏嵌入条窗口：贴紧通知区域左侧显示，兼容 Win10/11 并支持 Explorer 重启恢复。
+// Win32 任务栏融入条：默认最左侧，支持三种透明风格、Shift 拖拽微调与脏矩形缓存防闪烁。
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Threading;
 using QuotaLens.App.ViewModels;
+using QuotaLens.Core.Models;
 using QuotaLens.Platform.Win32.Windowing;
 
 namespace QuotaLens.App.Views;
 
 /// <summary>
-/// 替代已失效 IDeskBand 的轻量任务栏通知区旁覆盖工具条。
+/// 替代已失效 IDeskBand 的原生感无边框透明任务栏配额条。
 /// </summary>
 public sealed partial class TaskbarOverlayWindow : Window, IDisposable
 {
     private readonly MainViewModel _viewModel;
-    private readonly Action _onClicked;
+    private readonly Action<Point> _onClicked;
     private readonly Action _onEnsureTray;
     private readonly Action _onExit;
+    private readonly Action<TaskbarStyle> _onStyleChanged;
+    private readonly Action<int> _onOffsetChanged;
     private readonly DispatcherTimer _trackTimer;
     private readonly uint _taskbarCreatedMsg;
+
     private HwndSource? _hwndSource;
     private bool _enabled;
-    private bool _hideInFullscreen = true;
-    private bool _compact = true;
+    private bool _fullscreenSuppressed;
+    private TaskbarAnchor _anchor = TaskbarAnchor.Left;
+    private TaskbarStyle _style = TaskbarStyle.Rings;
+    private int _offsetPx;
+
+    private (int X, int Y, int W, int H) _lastBounds;
+    private bool _isDragging;
+    private double _dragStartScreenX;
+    private int _dragStartOffsetPx;
+    private bool _dragMoved;
 
     /// <summary>
     /// 初始化任务栏嵌入条窗口。
     /// </summary>
-    /// <remarks>
-    /// Parameters
-    /// ----------
-    /// viewModel : MainViewModel
-    ///     共享主视图模型。
-    /// onClicked : Action
-    ///     单击嵌入条时展开详情面板的回调。
-    /// onEnsureTray : Action
-    ///     右键恢复系统托盘回调。
-    /// onExit : Action
-    ///     右键退出程序回调。
-    /// </remarks>
-    public TaskbarOverlayWindow(MainViewModel viewModel, Action onClicked, Action onEnsureTray, Action onExit)
+    public TaskbarOverlayWindow(
+        MainViewModel viewModel,
+        Action<Point> onClicked,
+        Action onEnsureTray,
+        Action onExit,
+        Action<TaskbarStyle> onStyleChanged,
+        Action<int> onOffsetChanged)
     {
         InitializeComponent();
         _viewModel = viewModel;
@@ -47,37 +53,46 @@ public sealed partial class TaskbarOverlayWindow : Window, IDisposable
         _onClicked = onClicked;
         _onEnsureTray = onEnsureTray;
         _onExit = onExit;
+        _onStyleChanged = onStyleChanged;
+        _onOffsetChanged = onOffsetChanged;
         _taskbarCreatedMsg = TaskbarAndScreenService.GetTaskbarCreatedMessageId();
 
-        _trackTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1500) };
-        _trackTimer.Tick += (_, _) => RepositionOnTaskbar();
+        _trackTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(2000) };
+        _trackTimer.Tick += (_, _) => RepositionOnTaskbar(force: false);
 
         SourceInitialized += OnSourceInitialized;
+        viewModel.TaskbarItems.CollectionChanged += (_, _) =>
+        {
+            if (_enabled)
+            {
+                Dispatcher.BeginInvoke(() => RepositionOnTaskbar(force: true));
+            }
+        };
     }
 
     /// <summary>
-    /// 更新任务栏嵌入条的开关与显示选项。
+    /// 配置任务栏嵌入条的位置锚点、视觉风格、水平偏移与全屏退避状态。
     /// </summary>
-    /// <remarks>
-    /// Parameters
-    /// ----------
-    /// enabled : bool
-    ///     是否启用任务栏嵌入条。
-    /// compact : bool
-    ///     是否使用更紧凑的宽度。
-    /// hideInFullscreen : bool
-    ///     全屏应用运行时是否自动退避隐藏。
-    /// </remarks>
-    public void Configure(bool enabled, bool compact, bool hideInFullscreen)
+    public void Configure(
+        bool enabled,
+        TaskbarAnchor anchor,
+        TaskbarStyle style,
+        int offsetPx,
+        bool fullscreenSuppressed)
     {
         _enabled = enabled;
-        _compact = compact;
-        _hideInFullscreen = hideInFullscreen;
+        _anchor = anchor;
+        _style = style;
+        _offsetPx = offsetPx;
+        _fullscreenSuppressed = fullscreenSuppressed;
 
-        if (!_enabled)
+        ApplyStyleVisuals();
+
+        if (!_enabled || _fullscreenSuppressed)
         {
             _trackTimer.Stop();
             Hide();
+            _lastBounds = default;
             return;
         }
 
@@ -86,13 +101,39 @@ public sealed partial class TaskbarOverlayWindow : Window, IDisposable
             Show();
         }
 
-        RepositionOnTaskbar();
+        RepositionOnTaskbar(force: true);
         _trackTimer.Start();
     }
 
     /// <summary>
-    /// 释放定时器与窗口消息钩子。
+    /// 同步主程序统一检测到的全屏退避状态，避免重复调用 Win32 检测。
     /// </summary>
+    public void SetFullscreenSuppressed(bool suppressed)
+    {
+        if (_fullscreenSuppressed == suppressed)
+        {
+            return;
+        }
+
+        _fullscreenSuppressed = suppressed;
+        if (!_enabled)
+        {
+            return;
+        }
+
+        if (suppressed)
+        {
+            Hide();
+            _lastBounds = default;
+        }
+        else
+        {
+            Show();
+            RepositionOnTaskbar(force: true);
+        }
+    }
+
+    /// <inheritdoc />
     public void Dispose()
     {
         _trackTimer.Stop();
@@ -101,6 +142,17 @@ public sealed partial class TaskbarOverlayWindow : Window, IDisposable
             _hwndSource.RemoveHook(WndProc);
             _hwndSource = null;
         }
+    }
+
+    private void ApplyStyleVisuals()
+    {
+        RingsView.Visibility = _style == TaskbarStyle.Rings ? Visibility.Visible : Visibility.Collapsed;
+        MicroBarsView.Visibility = _style == TaskbarStyle.MicroBars ? Visibility.Visible : Visibility.Collapsed;
+        ClockStackedView.Visibility = _style == TaskbarStyle.ClockStacked ? Visibility.Visible : Visibility.Collapsed;
+
+        MenuStyleRings.IsChecked = _style == TaskbarStyle.Rings;
+        MenuStyleMicro.IsChecked = _style == TaskbarStyle.MicroBars;
+        MenuStyleClock.IsChecked = _style == TaskbarStyle.ClockStacked;
     }
 
     private void OnSourceInitialized(object? sender, EventArgs e)
@@ -112,29 +164,18 @@ public sealed partial class TaskbarOverlayWindow : Window, IDisposable
 
     private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
-        // 资源管理器重启后重新校准并置顶嵌入条
-        if (msg == _taskbarCreatedMsg && _enabled)
+        if (msg == _taskbarCreatedMsg && _enabled && !_fullscreenSuppressed)
         {
-            Dispatcher.BeginInvoke(RepositionOnTaskbar);
+            Dispatcher.BeginInvoke(() => RepositionOnTaskbar(force: true));
         }
 
         return IntPtr.Zero;
     }
 
-    private void RepositionOnTaskbar()
+    private void RepositionOnTaskbar(bool force)
     {
-        if (!_enabled)
+        if (!_enabled || _fullscreenSuppressed)
         {
-            return;
-        }
-
-        if (_hideInFullscreen && TaskbarAndScreenService.IsFullscreenAppActive())
-        {
-            if (IsVisible)
-            {
-                Hide();
-            }
-
             return;
         }
 
@@ -144,20 +185,42 @@ public sealed partial class TaskbarOverlayWindow : Window, IDisposable
             if (IsVisible)
             {
                 Hide();
+                _lastBounds = default;
             }
 
             return;
         }
 
         var scale = layout.DpiScale;
-        var barHeight = Math.Max(26, (int)Math.Round((layout.Bottom - layout.Top) * 0.72));
-        var desiredWidthDip = _compact ? 210 : 280;
-        var barWidth = (int)Math.Round(desiredWidthDip * scale);
-        var marginPx = (int)Math.Round(8 * scale);
+        var itemCount = Math.Max(1, _viewModel.TaskbarItems.Count);
+        var desiredWidthDip = _style switch
+        {
+            TaskbarStyle.ClockStacked => 82,
+            TaskbarStyle.MicroBars => Math.Max(72, itemCount * 58 + 16),
+            _ => Math.Max(78, itemCount * 62 + 18),
+        };
 
-        var x = Math.Max(layout.Left + marginPx, layout.NotifyLeft - barWidth - marginPx);
+        var barHeight = Math.Max(30, (int)Math.Round((layout.Bottom - layout.Top) * 0.80));
+        var barWidth = (int)Math.Round(desiredWidthDip * scale);
+        var edgeGap = (int)Math.Round(10 * scale);
+
+        var baseX = _anchor == TaskbarAnchor.Left
+            ? layout.Left + edgeGap
+            : layout.NotifyLeft - barWidth - edgeGap;
+
+        var minX = layout.Left + 4;
+        var maxX = Math.Max(minX, layout.NotifyLeft - barWidth - 4);
+        var x = Math.Clamp(baseX + _offsetPx, minX, maxX);
         var y = layout.Top + ((layout.Bottom - layout.Top) - barHeight) / 2;
 
+        // 坐标未发生变化时跳过 SetWindowPos，避免周期性闪烁与 Z 序争抢
+        var nextBounds = (x, y, barWidth, barHeight);
+        if (!force && IsVisible && nextBounds == _lastBounds)
+        {
+            return;
+        }
+
+        _lastBounds = nextBounds;
         if (!IsVisible)
         {
             Show();
@@ -166,12 +229,68 @@ public sealed partial class TaskbarOverlayWindow : Window, IDisposable
         WindowChromeHelper.SetPhysicalBounds(this, x, y, barWidth, barHeight, show: true);
     }
 
-    private void OnStripClick(object sender, MouseButtonEventArgs e)
+    private void OnStripMouseDown(object sender, MouseButtonEventArgs e)
     {
-        _onClicked();
+        if (Keyboard.Modifiers.HasFlag(ModifierKeys.Shift))
+        {
+            _isDragging = true;
+            _dragMoved = false;
+            _dragStartScreenX = PointToScreen(e.GetPosition(this)).X;
+            _dragStartOffsetPx = _offsetPx;
+            CaptureMouse();
+            e.Handled = true;
+        }
+    }
+
+    private void OnStripMouseMove(object sender, MouseEventArgs e)
+    {
+        if (!_isDragging)
+        {
+            return;
+        }
+
+        var currentScreenX = PointToScreen(e.GetPosition(this)).X;
+        var delta = (int)Math.Round(currentScreenX - _dragStartScreenX);
+        if (Math.Abs(delta) > 2)
+        {
+            _dragMoved = true;
+            _offsetPx = Math.Clamp(_dragStartOffsetPx + delta, -1200, 1200);
+            RepositionOnTaskbar(force: true);
+        }
+    }
+
+    private void OnStripMouseUp(object sender, MouseButtonEventArgs e)
+    {
+        if (_isDragging)
+        {
+            _isDragging = false;
+            ReleaseMouseCapture();
+            if (_dragMoved)
+            {
+                _onOffsetChanged(_offsetPx);
+                e.Handled = true;
+                return;
+            }
+        }
+
+        var anchorPoint = PointToScreen(new Point(ActualWidth / 2.0, 0));
+        _onClicked(anchorPoint);
     }
 
     private void OnRefreshClick(object sender, RoutedEventArgs e) => _viewModel.RefreshCommand.Execute(null);
+
+    private void OnStyleRingsClick(object sender, RoutedEventArgs e) => _onStyleChanged(TaskbarStyle.Rings);
+
+    private void OnStyleMicroClick(object sender, RoutedEventArgs e) => _onStyleChanged(TaskbarStyle.MicroBars);
+
+    private void OnStyleClockClick(object sender, RoutedEventArgs e) => _onStyleChanged(TaskbarStyle.ClockStacked);
+
+    private void OnResetOffsetClick(object sender, RoutedEventArgs e)
+    {
+        _offsetPx = 0;
+        _onOffsetChanged(0);
+        RepositionOnTaskbar(force: true);
+    }
 
     private void OnShowTrayClick(object sender, RoutedEventArgs e) => _onEnsureTray();
 

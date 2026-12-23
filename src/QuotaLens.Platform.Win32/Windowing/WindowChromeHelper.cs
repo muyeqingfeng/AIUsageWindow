@@ -10,6 +10,8 @@ namespace QuotaLens.Platform.Win32.Windowing;
 /// </summary>
 public static class WindowChromeHelper
 {
+    public const int WindowPosChangingMessage = NativeMethods.WM_WINDOWPOSCHANGING;
+
     /// <summary>
     /// 按当前系统版本为窗口启用圆角与暗色/浅色沉浸标题栏（Win10 自动降级）。
     /// </summary>
@@ -188,5 +190,96 @@ public static class WindowChromeHelper
         {
             return 1.0;
         }
+    }
+
+    /// <summary>
+    /// 将窗口置于底层并按需挂靠至桌面 SHELLDLL_DefView 所有者，实现抗 Win+D 显示。
+    /// </summary>
+    /// <remarks>
+    /// Parameters
+    /// ----------
+    /// window : Window
+    ///     目标悬浮窗口。
+    /// attachToDesktop : bool
+    ///     为 true 时挂靠桌面层并置底，为 false 时解除挂靠。
+    /// </remarks>
+    public static void ApplyDesktopLayer(Window window, bool attachToDesktop)
+    {
+        var hwnd = new WindowInteropHelper(window).Handle;
+        if (hwnd == IntPtr.Zero)
+        {
+            return;
+        }
+
+        if (attachToDesktop)
+        {
+            var progman = NativeMethods.FindWindow("Progman", null);
+            var defView = progman != IntPtr.Zero
+                ? NativeMethods.FindWindowEx(progman, IntPtr.Zero, "SHELLDLL_DefView", null)
+                : IntPtr.Zero;
+            var owner = defView != IntPtr.Zero ? defView : NativeMethods.GetDesktopWindow();
+            _ = NativeMethods.SetWindowLongPtr(hwnd, NativeMethods.GWL_HWNDPARENT, owner);
+            _ = NativeMethods.SetWindowPos(
+                hwnd,
+                NativeMethods.HWND_BOTTOM,
+                0,
+                0,
+                0,
+                0,
+                NativeMethods.SWP_NOMOVE | NativeMethods.SWP_NOSIZE | NativeMethods.SWP_NOACTIVATE);
+            return;
+        }
+
+        _ = NativeMethods.SetWindowLongPtr(hwnd, NativeMethods.GWL_HWNDPARENT, IntPtr.Zero);
+        _ = NativeMethods.SetWindowPos(
+            hwnd,
+            NativeMethods.HWND_NOTOPMOST,
+            0,
+            0,
+            0,
+            0,
+            NativeMethods.SWP_NOMOVE | NativeMethods.SWP_NOSIZE | NativeMethods.SWP_NOACTIVATE);
+    }
+
+    /// <summary>
+    /// 在 WM_WINDOWPOSCHANGING 消息中将桌面层窗口强制维持在底层 Z 序。
+    /// </summary>
+    /// <remarks>
+    /// Parameters
+    /// ----------
+    /// lParam : IntPtr
+    ///     WINDOWPOS 结构体指针。
+    /// </remarks>
+    public static void EnforceBottomZOrder(IntPtr lParam)
+    {
+        if (lParam == IntPtr.Zero)
+        {
+            return;
+        }
+
+        var pos = System.Runtime.InteropServices.Marshal.PtrToStructure<NativeMethods.WINDOWPOS>(lParam);
+        pos.hwndInsertAfter = NativeMethods.HWND_BOTTOM;
+        pos.flags &= ~NativeMethods.SWP_NOZORDER;
+        System.Runtime.InteropServices.Marshal.StructureToPtr(pos, lParam, fDeleteOld: false);
+    }
+
+    /// <summary>
+    /// 查找当前鼠标或主任务栏的物理像素布局，兼容 Win10/11。
+    /// </summary>
+    /// <remarks>
+    /// Parameters
+    /// ----------
+    /// window : Window
+    ///     参考窗口。
+    ///
+    /// Returns
+    /// -------
+    /// double
+    ///     窗口所在显示器的 DPI 缩放比例。
+    /// </remarks>
+    public static double GetWindowDpiScale(Window window)
+    {
+        var hwnd = new WindowInteropHelper(window).Handle;
+        return GetDpiScale(hwnd);
     }
 }

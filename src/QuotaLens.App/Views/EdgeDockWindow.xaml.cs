@@ -1,4 +1,4 @@
-// 贴边 Dock 窗口：支持左/右/上边缘吸附、移出自动收起与可选 AppBar 工作区预留。
+// 贴边 Dock 窗口：修复右键菜单误收起、手柄防误触与自适应滚动高度。
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Threading;
@@ -13,15 +13,16 @@ namespace QuotaLens.App.Views;
 /// </summary>
 public sealed partial class EdgeDockWindow : Window, IDisposable
 {
-    private const double ExpandedWidth = 288;
-    private const double ExpandedTopHeight = 200;
-    private const double CollapsedThickness = 8;
+    private const double ExpandedWidth = 292;
+    private const double ExpandedTopHeight = 230;
+    private const double CollapsedThickness = 11;
 
     private readonly MainViewModel _viewModel;
     private readonly Action _onEnsureTray;
     private readonly Action _onExit;
     private readonly AppBarController _appBar = new();
     private readonly DispatcherTimer _collapseTimer;
+    private readonly DispatcherTimer _expandTimer;
     private DockEdge _edge = DockEdge.Right;
     private bool _autoHide = true;
     private bool _reserveWorkArea;
@@ -30,16 +31,6 @@ public sealed partial class EdgeDockWindow : Window, IDisposable
     /// <summary>
     /// 初始化贴边 Dock 窗口。
     /// </summary>
-    /// <remarks>
-    /// Parameters
-    /// ----------
-    /// viewModel : MainViewModel
-    ///     共享主视图模型。
-    /// onEnsureTray : Action
-    ///     右键恢复系统托盘回调。
-    /// onExit : Action
-    ///     右键退出程序回调。
-    /// </remarks>
     public EdgeDockWindow(MainViewModel viewModel, Action onEnsureTray, Action onExit)
     {
         InitializeComponent();
@@ -47,13 +38,26 @@ public sealed partial class EdgeDockWindow : Window, IDisposable
         _onEnsureTray = onEnsureTray;
         _onExit = onExit;
         DataContext = viewModel;
-        _collapseTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(450) };
+
+        _collapseTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
         _collapseTimer.Tick += (_, _) =>
         {
             _collapseTimer.Stop();
-            if (_autoHide && !_reserveWorkArea)
+            // 右键菜单展开期间禁止收起，避免选项被突然收回
+            if (_autoHide && !_reserveWorkArea && !DockContextMenu.IsOpen)
             {
                 SetCollapsed(true);
+            }
+        };
+
+        // 悬停 140ms 后展开，降低滑过右侧滚动条时的误触率
+        _expandTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(140) };
+        _expandTimer.Tick += (_, _) =>
+        {
+            _expandTimer.Stop();
+            if (_isCollapsed && IsMouseOver)
+            {
+                SetCollapsed(false);
             }
         };
 
@@ -63,12 +67,6 @@ public sealed partial class EdgeDockWindow : Window, IDisposable
     /// <summary>
     /// 按配置更新停靠方向、自动收起行为与 AppBar 状态。
     /// </summary>
-    /// <remarks>
-    /// Parameters
-    /// ----------
-    /// settings : AppSettings
-    ///     当前应用设置。
-    /// </remarks>
     public void ApplySettings(AppSettings settings)
     {
         _edge = settings.DockEdge;
@@ -93,21 +91,21 @@ public sealed partial class EdgeDockWindow : Window, IDisposable
     }
 
     /// <summary>
-    /// 隐藏停靠栏并释放可能存在的 AppBar 预留空间。
+    /// 隐藏停靠栏并释放 AppBar 预留工作区。
     /// </summary>
     public void DeactivateDock()
     {
         _collapseTimer.Stop();
+        _expandTimer.Stop();
         _appBar.Unregister();
         Hide();
     }
 
-    /// <summary>
-    /// 释放 AppBar 与定时器资源。
-    /// </summary>
+    /// <inheritdoc />
     public void Dispose()
     {
         _collapseTimer.Stop();
+        _expandTimer.Stop();
         _appBar.Dispose();
     }
 
@@ -120,7 +118,7 @@ public sealed partial class EdgeDockWindow : Window, IDisposable
         var work = SystemParameters.WorkArea;
         if (_edge == DockEdge.Top)
         {
-            Width = collapsed ? 160 : Math.Min(work.Width - 24, 620);
+            Width = collapsed ? 120 : Math.Min(work.Width - 24, 620);
             Height = collapsed ? CollapsedThickness : ExpandedTopHeight;
             Left = work.Left + (work.Width - Width) / 2.0;
             Top = work.Top;
@@ -128,7 +126,7 @@ public sealed partial class EdgeDockWindow : Window, IDisposable
         }
 
         Width = collapsed ? CollapsedThickness : ExpandedWidth;
-        Height = collapsed ? 140 : Math.Min(work.Height - 40, 480);
+        Height = collapsed ? 88 : Math.Min(work.Height - 40, 560);
         Top = work.Top + (work.Height - Height) / 2.0;
         Left = _edge == DockEdge.Left ? work.Left : work.Right - Width;
     }
@@ -138,13 +136,24 @@ public sealed partial class EdgeDockWindow : Window, IDisposable
         _collapseTimer.Stop();
         if (_isCollapsed)
         {
-            SetCollapsed(false);
+            _expandTimer.Stop();
+            _expandTimer.Start();
         }
     }
 
     private void OnDockMouseLeave(object sender, MouseEventArgs e)
     {
-        if (_autoHide && !_reserveWorkArea)
+        _expandTimer.Stop();
+        if (_autoHide && !_reserveWorkArea && !DockContextMenu.IsOpen)
+        {
+            _collapseTimer.Stop();
+            _collapseTimer.Start();
+        }
+    }
+
+    private void OnContextMenuClosed(object sender, RoutedEventArgs e)
+    {
+        if (_autoHide && !_reserveWorkArea && !IsMouseOver)
         {
             _collapseTimer.Stop();
             _collapseTimer.Start();

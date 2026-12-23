@@ -59,12 +59,14 @@ public sealed class ChatGptCodexProvider : IQuotaProvider
         if (resolved is null || string.IsNullOrWhiteSpace(resolved.AccessToken))
         {
             var hint = resolved?.HasApiKey == true
-                ? "Detected API key only; run `codex login` for subscription quota."
-                : "No local Codex login found. Run `codex login` or add a token in Settings.";
+                ? "API key only"
+                : "~/.codex/auth.json not found";
+            var key = resolved?.HasApiKey == true ? "DetailApiKeyOnly" : "DetailMissingCodex";
             return ChatGptQuotaParser.BuildErrorSnapshot(
                 ProviderFetchStatus.MissingCredentials,
                 hint,
-                context.NowUtc);
+                context.NowUtc,
+                messageKey: key);
         }
 
         using var request = new HttpRequestMessage(HttpMethod.Get, UsageEndpoint);
@@ -82,27 +84,30 @@ public sealed class ChatGptCodexProvider : IQuotaProvider
             {
                 return ChatGptQuotaParser.BuildErrorSnapshot(
                     ProviderFetchStatus.Unauthorized,
-                    "Session expired. Run `codex login` to refresh credentials.",
+                    $"HTTP {(int)response.StatusCode}",
                     context.NowUtc,
-                    resolved.SourceChannel);
+                    resolved.SourceChannel,
+                    "DetailCodexExpired");
             }
 
             if (response.StatusCode == HttpStatusCode.TooManyRequests)
             {
                 return ChatGptQuotaParser.BuildErrorSnapshot(
                     ProviderFetchStatus.RateLimited,
-                    "Usage endpoint rate limited; backing off automatically.",
+                    "HTTP 429",
                     context.NowUtc,
-                    resolved.SourceChannel);
+                    resolved.SourceChannel,
+                    "DetailRateLimited");
             }
 
             if (!response.IsSuccessStatusCode)
             {
                 return ChatGptQuotaParser.BuildErrorSnapshot(
                     ProviderFetchStatus.Unavailable,
-                    $"HTTP {(int)response.StatusCode} from usage endpoint.",
+                    $"HTTP {(int)response.StatusCode}",
                     context.NowUtc,
-                    resolved.SourceChannel);
+                    resolved.SourceChannel,
+                    "DetailHttpError");
             }
 
             var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
@@ -114,15 +119,17 @@ public sealed class ChatGptCodexProvider : IQuotaProvider
                 ProviderFetchStatus.NetworkError,
                 ex.Message,
                 context.NowUtc,
-                resolved.SourceChannel);
+                resolved.SourceChannel,
+                "DetailNetworkError");
         }
         catch (TaskCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
             return ChatGptQuotaParser.BuildErrorSnapshot(
                 ProviderFetchStatus.NetworkError,
-                "Request timed out.",
+                "Timeout",
                 context.NowUtc,
-                resolved.SourceChannel);
+                resolved.SourceChannel,
+                "DetailTimeout");
         }
     }
 

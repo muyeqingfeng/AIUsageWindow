@@ -177,6 +177,7 @@ public sealed class AppUpdateService
     public async Task<string> DownloadVerifyAndExtractAsync(
         UpdateCheckResult update,
         IProgress<double>? progress = null,
+        string? mirrorPrefix = null,
         CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(update.AssetDownloadUrl) || string.IsNullOrWhiteSpace(update.AssetName))
@@ -204,14 +205,17 @@ public sealed class AppUpdateService
         try
         {
             progress?.Report(2);
-            var checksumsText = await _httpClient.GetStringAsync(new Uri(update.ChecksumsUrl), cancellationToken).ConfigureAwait(false);
+            var checksumUri = BuildMirroredUri(update.ChecksumsUrl, mirrorPrefix);
+            var assetUri = BuildMirroredUri(update.AssetDownloadUrl, mirrorPrefix);
+
+            var checksumsText = await _httpClient.GetStringAsync(checksumUri, cancellationToken).ConfigureAwait(false);
             var expectedHash = ParseSha256Sums(checksumsText, update.AssetName);
             if (string.IsNullOrWhiteSpace(expectedHash))
             {
                 throw new InvalidOperationException($"Checksum entry not found for {update.AssetName}.");
             }
 
-            await DownloadFileAsync(new Uri(update.AssetDownloadUrl), zipPath, update.AssetSizeBytes, progress, cancellationToken).ConfigureAwait(false);
+            await DownloadFileAsync(assetUri, zipPath, update.AssetSizeBytes, progress, cancellationToken).ConfigureAwait(false);
             progress?.Report(88);
 
             var actualHash = ComputeFileSha256(zipPath);
@@ -473,6 +477,40 @@ public sealed class AppUpdateService
 
             entry.ExtractToFile(destinationPath, overwrite: true);
         }
+    }
+
+    /// <summary>
+    /// 按可选 HTTPS 镜像前缀构造下载地址；仅对 github.com 域名生效。
+    /// </summary>
+    /// <remarks>
+    /// Parameters
+    /// ----------
+    /// originalUrl : string
+    ///     原始 GitHub 资源地址。
+    /// mirrorPrefix : string?
+    ///     可选镜像前缀（如 https://gh-proxy.com）。
+    ///
+    /// Returns
+    /// -------
+    /// Uri
+    ///     最终请求地址。
+    /// </remarks>
+    public static Uri BuildMirroredUri(string originalUrl, string? mirrorPrefix)
+    {
+        if (string.IsNullOrWhiteSpace(mirrorPrefix))
+        {
+            return new Uri(originalUrl);
+        }
+
+        var prefix = mirrorPrefix.Trim().TrimEnd('/');
+        if (!prefix.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+        {
+            return new Uri(originalUrl);
+        }
+
+        return originalUrl.StartsWith("https://github.com/", StringComparison.OrdinalIgnoreCase)
+            ? new Uri($"{prefix}/{originalUrl}")
+            : new Uri(originalUrl);
     }
 
     private async Task DownloadFileAsync(

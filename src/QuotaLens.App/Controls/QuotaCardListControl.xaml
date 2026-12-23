@@ -10,6 +10,26 @@
   </UserControl.Resources>
 
   <Grid>
+    <!-- 初始探测中加载态，避免前几秒误导用户“暂无数据” -->
+    <Border Visibility="{Binding IsInitialLoading, Converter={StaticResource BoolToVis}}"
+            Background="{DynamicResource SurfaceCardBrush}"
+            BorderBrush="{DynamicResource BorderSubtleBrush}"
+            BorderThickness="1"
+            CornerRadius="10"
+            Padding="14,16">
+      <StackPanel>
+        <TextBlock Text="{DynamicResource LoadingProvidersTitle}"
+                   Foreground="{DynamicResource TextPrimaryBrush}"
+                   FontWeight="SemiBold"
+                   FontSize="12.5" />
+        <TextBlock Text="{DynamicResource LoadingProvidersHint}"
+                   Foreground="{DynamicResource TextSecondaryBrush}"
+                   FontSize="11"
+                   TextWrapping="Wrap"
+                   Margin="0,5,0,0" />
+      </StackPanel>
+    </Border>
+
     <Border Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}"
             Background="{DynamicResource SurfaceCardBrush}"
             BorderBrush="{DynamicResource BorderSubtleBrush}"

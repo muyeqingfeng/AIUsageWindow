@@ -30,9 +30,13 @@
 
 | 服务商 | 采集通道 | 状态 |
 | :--- | :--- | :--- |
-| **ChatGPT / Codex** | 自动读取 `~/.codex/auth.json`（支持 DPAPI Token 覆盖）查询额度窗口 | 已实现 |
+| **ChatGPT / Codex** | 自动读取 `~/.codex/auth.json`（或 DPAPI Token 覆盖） | 已实现 |
 | **Gemini / Antigravity** | 优先调用官方 `agy usage --json`，自动回退至 `~/.gemini/oauth_creds.json` | 已实现 |
-| **Claude Code / DeepSeek / GLM / Kimi / MiniMax / OpenRouter / Copilot / Cursor** | 基于统一 `IQuotaProvider` 插件接口扩展 | 规划中（内置演示预览） |
+| **Claude Code** | 自动读取 `~/.claude/.credentials.json`（或 DPAPI Token 覆盖） | 已实现 |
+| **DeepSeek API** | 官方余额接口（DPAPI API Key） | 已实现 |
+| **OpenRouter** | 官方 Credits 额度接口（DPAPI API Key） | 已实现 |
+| **GLM Coding Plan** | 智谱官方额度限制接口（DPAPI API Key） | 已实现 |
+| **Kimi API** | Moonshot 官方余额接口（DPAPI API Key） | 已实现 |
 
 > 在设置页勾选 **显示演示服务商数据** 即可在没有登录态时预览全部界面与形态。
 

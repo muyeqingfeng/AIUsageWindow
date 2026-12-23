@@ -97,9 +97,10 @@ public sealed class GeminiQuotaProvider : IQuotaProvider
         {
             return GeminiQuotaParser.BuildErrorSnapshot(
                 ProviderFetchStatus.MissingCredentials,
-                "Antigravity CLI (agy) not found.",
+                "agy not found",
                 nowUtc,
-                "Antigravity CLI");
+                "Antigravity CLI",
+                "DetailMissingGemini");
         }
 
         var psi = new ProcessStartInfo
@@ -179,9 +180,10 @@ public sealed class GeminiQuotaProvider : IQuotaProvider
         {
             return GeminiQuotaParser.BuildErrorSnapshot(
                 ProviderFetchStatus.MissingCredentials,
-                "No local ~/.gemini/oauth_creds.json or agy CLI found.",
+                "oauth_creds.json not found",
                 nowUtc,
-                "Gemini CLI OAuth");
+                "Gemini CLI OAuth",
+                "DetailMissingGemini");
         }
 
         string? accessToken;
@@ -217,9 +219,10 @@ public sealed class GeminiQuotaProvider : IQuotaProvider
         {
             return GeminiQuotaParser.BuildErrorSnapshot(
                 ProviderFetchStatus.Unauthorized,
-                "Gemini OAuth token expired; sign in again via Gemini CLI.",
+                "Token expired",
                 nowUtc,
-                "Gemini CLI OAuth");
+                "Gemini CLI OAuth",
+                "DetailGeminiExpired");
         }
 
         try

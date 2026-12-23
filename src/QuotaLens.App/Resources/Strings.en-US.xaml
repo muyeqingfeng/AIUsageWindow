@@ -8,7 +8,10 @@
   <sys:String x:Key="ActionExit">Exit</sys:String>
   <sys:String x:Key="ActionClose">Close</sys:String>
   <sys:String x:Key="ActionSave">Save</sys:String>
+  <sys:String x:Key="ActionClear">Clear</sys:String>
+  <sys:String x:Key="ActionReset">Reset</sys:String>
   <sys:String x:Key="ActionOpenPanel">Open Panel</sys:String>
+  <sys:String x:Key="ActionShowTray">Show System Tray</sys:String>
   <sys:String x:Key="ActionClickThrough">Click-Through</sys:String>
   <sys:String x:Key="ActionAlwaysOnTop">Always on Top</sys:String>
   <sys:String x:Key="ActionHideFloating">Hide Floating</sys:String>
@@ -16,12 +19,28 @@
   <sys:String x:Key="ModeTray">System Tray</sys:String>
   <sys:String x:Key="ModeFloating">Floating Widget</sys:String>
   <sys:String x:Key="ModeEdgeDock">Edge Dock</sys:String>
-  <sys:String x:Key="ModeTaskbar">Taskbar Overlay</sys:String>
+  <sys:String x:Key="ModeTaskbar">Taskbar Strip</sys:String>
   <sys:String x:Key="ModeAtLeastOneHint">Keep at least 1 mode enabled; right-click any mode to open Settings or restore the tray icon.</sys:String>
-  <sys:String x:Key="ActionShowTray">Show System Tray</sys:String>
+
+  <sys:String x:Key="LayerDesktop">Desktop layer (behind apps, survives Win+D)</sys:String>
+  <sys:String x:Key="LayerNormal">Normal window (behind apps, hides on Win+D)</sys:String>
+  <sys:String x:Key="LayerTopmost">Always on top</sys:String>
+  <sys:String x:Key="LabelFloatingLayer">Floating window layer</sys:String>
+
+  <sys:String x:Key="LabelTaskbarAnchor">Taskbar position</sys:String>
+  <sys:String x:Key="TaskbarLeft">Left edge (Recommended)</sys:String>
+  <sys:String x:Key="TaskbarTrayLeft">Left of system tray</sys:String>
+  <sys:String x:Key="LabelTaskbarStyle">Taskbar visual style</sys:String>
+  <sys:String x:Key="TaskbarStyleRings">Translucent Rings</sys:String>
+  <sys:String x:Key="TaskbarStyleMicroBars">Minimal Micro-Bars</sys:String>
+  <sys:String x:Key="TaskbarStyleClock">Stacked Clock-Style</sys:String>
+  <sys:String x:Key="LabelTaskbarOffset">Horizontal offset (px, or Shift+Drag on taskbar)</sys:String>
+  <sys:String x:Key="ActionResetOffset">Reset Offset</sys:String>
 
   <sys:String x:Key="EmptyProvidersTitle">No quota data yet</sys:String>
-  <sys:String x:Key="EmptyProvidersHint">Check local CLI logins or enable demo providers in Settings to preview all layouts.</sys:String>
+  <sys:String x:Key="EmptyProvidersHint">Check local CLI logins, enter an API key, or enable demo providers in Settings.</sys:String>
+  <sys:String x:Key="LoadingProvidersTitle">Detecting local logins &amp; quotas…</sys:String>
+  <sys:String x:Key="LoadingProvidersHint">The first CLI probe can take a few seconds.</sys:String>
   <sys:String x:Key="DemoBadge">DEMO</sys:String>
   <sys:String x:Key="Unlimited">Unlimited</sys:String>
   <sys:String x:Key="LabelRemaining">Left</sys:String>
@@ -29,7 +48,7 @@
   <sys:String x:Key="LabelResetIn">Reset</sys:String>
   <sys:String x:Key="LabelEtaEmpty">ETA empty</sys:String>
   <sys:String x:Key="LabelLastUpdated">Updated</sys:String>
-  <sys:String x:Key="LabelHotkeyHint">Hotkey Ctrl+Alt+Shift+Q toggles visibility / click-through</sys:String>
+  <sys:String x:Key="LabelHotkeyHintFmt">Hotkey {0} toggles visibility / click-through</sys:String>
   <sys:String x:Key="LabelRecommend">★ Best</sys:String>
 
   <sys:String x:Key="PaceComfortable">Headroom</sys:String>
@@ -47,12 +66,34 @@
   <sys:String x:Key="StatusParseError">Parse error</sys:String>
   <sys:String x:Key="StatusUnavailable">Unavailable</sys:String>
 
+  <sys:String x:Key="DetailMissingCodex">~/.codex/auth.json not found. Run `codex login` or add a token in Settings.</sys:String>
+  <sys:String x:Key="DetailApiKeyOnly">API key detected only. Run `codex login` for subscription quotas.</sys:String>
+  <sys:String x:Key="DetailCodexExpired">ChatGPT session expired. Run `codex login` to refresh.</sys:String>
+  <sys:String x:Key="DetailMissingGemini">Neither Antigravity CLI (agy) nor ~/.gemini/oauth_creds.json was found.</sys:String>
+  <sys:String x:Key="DetailGeminiExpired">Gemini OAuth token expired. Sign in again or switch to agy CLI.</sys:String>
+  <sys:String x:Key="DetailMissingClaude">~/.claude/.credentials.json not found. Sign in to Claude Code or enter a token.</sys:String>
+  <sys:String x:Key="DetailMissingApiKey">Enter an API key in Settings (encrypted with DPAPI).</sys:String>
+  <sys:String x:Key="DetailAuthExpired">Credentials invalid or expired. Please sign in or update the key.</sys:String>
+  <sys:String x:Key="DetailRateLimited">Upstream rate limited; backing off automatically.</sys:String>
+  <sys:String x:Key="DetailHttpError">Upstream returned an error status.</sys:String>
+  <sys:String x:Key="DetailNetworkError">Network request failed. Check your connection or proxy.</sys:String>
+  <sys:String x:Key="DetailTimeout">Request timed out; will retry automatically.</sys:String>
+  <sys:String x:Key="DetailParseError">Unexpected response format from upstream.</sys:String>
+  <sys:String x:Key="DetailUnexpectedError">Internal adapter error safely isolated.</sys:String>
+
   <sys:String x:Key="SettingsTitle">QuotaLens Settings</sys:String>
+  <sys:String x:Key="TabAppearance">Layout &amp; Look</sys:String>
+  <sys:String x:Key="TabProviders">Providers &amp; Keys</sys:String>
+  <sys:String x:Key="TabUpdates">Alerts &amp; Updates</sys:String>
+  <sys:String x:Key="TabDiagnostics">Diagnostics</sys:String>
+
   <sys:String x:Key="SectionModes">Display Modes (combinable)</sys:String>
   <sys:String x:Key="SectionAppearance">Appearance &amp; Language</sys:String>
-  <sys:String x:Key="SectionFloating">Floating Widget &amp; Dock</sys:String>
+  <sys:String x:Key="SectionFloating">Floating, Dock &amp; Taskbar</sys:String>
   <sys:String x:Key="SectionBehavior">Polling, Alerts &amp; Startup</sys:String>
-  <sys:String x:Key="SectionProviders">Providers &amp; Credentials (DPAPI)</sys:String>
+  <sys:String x:Key="SectionProviders">Providers &amp; Encrypted Credentials (DPAPI)</sys:String>
+  <sys:String x:Key="SectionUpdates">Software Updates</sys:String>
+  <sys:String x:Key="SectionDiagnostics">Fetch Status &amp; Logs</sys:String>
 
   <sys:String x:Key="LabelLanguage">Language</sys:String>
   <sys:String x:Key="LangAuto">System Default</sys:String>
@@ -69,39 +110,50 @@
   <sys:String x:Key="DockLeft">Left Edge</sys:String>
   <sys:String x:Key="DockRight">Right Edge</sys:String>
   <sys:String x:Key="DockTop">Top Edge</sys:String>
-  <sys:String x:Key="LabelDockAutoHide">Auto-collapse into thin handle</sys:String>
+  <sys:String x:Key="LabelDockAutoHide">Auto-collapse into edge handle</sys:String>
   <sys:String x:Key="LabelDockReserve">Reserve work area via AppBar</sys:String>
-  <sys:String x:Key="LabelTaskbarCompact">Compact taskbar strip</sys:String>
   <sys:String x:Key="LabelHideFullscreen">Auto-hide in fullscreen apps</sys:String>
+  <sys:String x:Key="LabelShowZeroCredits">Show 0 Credits row</sys:String>
+  <sys:String x:Key="LabelTrayProvider">Tray ring follows</sys:String>
+  <sys:String x:Key="TrayAutoCritical">Auto (lowest remaining)</sys:String>
+  <sys:String x:Key="LabelGlobalHotkey">Global hotkey (e.g. Ctrl+Alt+Shift+Q)</sys:String>
+  <sys:String x:Key="HotkeyRegistered">Active</sys:String>
+  <sys:String x:Key="HotkeyFailed">Failed (conflict or invalid)</sys:String>
 
-  <sys:String x:Key="LabelPollInterval">Poll interval (seconds)</sys:String>
+  <sys:String x:Key="LabelPollInterval">Poll interval (s, 30-3600)</sys:String>
   <sys:String x:Key="LabelLaunchStartup">Launch on Windows sign-in</sys:String>
   <sys:String x:Key="LabelNotifications">Low-quota &amp; idle-reset alerts</sys:String>
-  <sys:String x:Key="LabelLowThreshold">Low quota threshold (%)</sys:String>
-  <sys:String x:Key="LabelIdleHours">Idle reset reminder window (hours)</sys:String>
-  <sys:String x:Key="LabelEnableDemo">Enable demo providers (Claude / DeepSeek / GLM)</sys:String>
+  <sys:String x:Key="LabelLowThreshold">Low quota threshold (%, 1-60)</sys:String>
+  <sys:String x:Key="LabelIdleHours">Idle reset reminder (h, 0.5-48)</sys:String>
+  <sys:String x:Key="LabelEnableDemo">Enable demo providers</sys:String>
+  <sys:String x:Key="ValidationNumberError">Some numeric inputs are invalid or out of range.</sys:String>
 
-  <sys:String x:Key="LabelEnableChatGpt">Enable ChatGPT / Codex</sys:String>
-  <sys:String x:Key="LabelEnableGemini">Enable Gemini / Antigravity</sys:String>
+  <sys:String x:Key="LabelEnableChatGpt">ChatGPT / Codex</sys:String>
+  <sys:String x:Key="LabelEnableGemini">Gemini / Antigravity</sys:String>
+  <sys:String x:Key="LabelEnableClaude">Claude Code</sys:String>
+  <sys:String x:Key="LabelEnableDeepSeek">DeepSeek API</sys:String>
+  <sys:String x:Key="LabelEnableOpenRouter">OpenRouter</sys:String>
+  <sys:String x:Key="LabelEnableGlm">GLM Coding Plan</sys:String>
+  <sys:String x:Key="LabelEnableKimi">Kimi API</sys:String>
   <sys:String x:Key="LabelGeminiSource">Gemini source channel</sys:String>
   <sys:String x:Key="GeminiAuto">Auto (prefer agy CLI)</sys:String>
   <sys:String x:Key="GeminiAgy">Antigravity CLI only</sys:String>
   <sys:String x:Key="GeminiOAuth">Gemini CLI OAuth only</sys:String>
-  <sys:String x:Key="LabelChatGptTokenOverride">ChatGPT Token override (blank = auto ~/.codex/auth.json)</sys:String>
-  <sys:String x:Key="LabelChatGptAccountOverride">ChatGPT Account ID (optional)</sys:String>
-  <sys:String x:Key="LabelSavedTip">Saved and applied</sys:String>
-  <sys:String x:Key="AlreadyRunningTip">QuotaLens is already running in the system tray.</sys:String>
-  <sys:String x:Key="AlertLowTitle">Low AI Quota</sys:String>
-  <sys:String x:Key="AlertIdleTitle">Quota Resetting Soon</sys:String>
-  <sys:String x:Key="AlertAuthTitle">Credentials Expired</sys:String>
+  <sys:String x:Key="LabelChatGptTokenOverride">Token override (blank = ~/.codex/auth.json)</sys:String>
+  <sys:String x:Key="LabelChatGptAccountOverride">Account ID (optional)</sys:String>
+  <sys:String x:Key="LabelClaudeTokenOverride">Token override (blank = ~/.claude/.credentials.json)</sys:String>
+  <sys:String x:Key="LabelApiKeyHint">API Key (leave blank to keep)</sys:String>
+  <sys:String x:Key="CredSaved">Saved</sys:String>
+  <sys:String x:Key="CredNotSet">Not set</sys:String>
 
-  <sys:String x:Key="SectionUpdates">Software Updates</sys:String>
   <sys:String x:Key="LabelCurrentVersion">Current version</sys:String>
   <sys:String x:Key="PkgPortable">Portable single-file</sys:String>
   <sys:String x:Key="PkgFdd">Framework-dependent</sys:String>
   <sys:String x:Key="LabelAutoCheckUpdates">Silently check GitHub Releases for updates</sys:String>
+  <sys:String x:Key="LabelMirrorPrefix">GitHub download mirror prefix (optional HTTPS)</sys:String>
   <sys:String x:Key="ActionCheckUpdate">Check for Updates</sys:String>
   <sys:String x:Key="ActionInstallUpdate">Download &amp; Update</sys:String>
+  <sys:String x:Key="ActionSkipVersion">Skip Version</sys:String>
   <sys:String x:Key="ActionOpenRelease">Open Release Page</sys:String>
   <sys:String x:Key="UpdateChecking">Checking for updates…</sys:String>
   <sys:String x:Key="UpdateUpToDate">You are up to date</sys:String>
@@ -109,7 +161,19 @@
   <sys:String x:Key="UpdateMenuFmt">Update available: {0}</sys:String>
   <sys:String x:Key="UpdateDownloading">Downloading &amp; verifying SHA-256…</sys:String>
   <sys:String x:Key="UpdateApplying">Verified. Restarting to apply update…</sys:String>
-  <sys:String x:Key="UpdateReadOnlyHint">Install directory is read-only. Please download manually from the Release page.</sys:String>
-  <sys:String x:Key="UpdateNoAssetHint">No matching package asset found. Please download manually from the Release page.</sys:String>
+  <sys:String x:Key="UpdateSkippedTip">This version is skipped. You can check manually anytime.</sys:String>
+  <sys:String x:Key="UpdateReadOnlyHint">Install directory is read-only. Download manually from the Release page.</sys:String>
+  <sys:String x:Key="UpdateNoAssetHint">No matching package asset found. Download manually from the Release page.</sys:String>
   <sys:String x:Key="UpdateFailedFmt">Update failed: {0}</sys:String>
+
+  <sys:String x:Key="ActionCopyDiagnostics">Copy Diagnostics</sys:String>
+  <sys:String x:Key="ActionOpenLogDir">Open Log Folder</sys:String>
+  <sys:String x:Key="DiagCopiedTip">Sanitized diagnostics copied</sys:String>
+  <sys:String x:Key="DiagEmpty">No provider fetches recorded yet.</sys:String>
+
+  <sys:String x:Key="LabelSavedTip">Saved and applied</sys:String>
+  <sys:String x:Key="AlreadyRunningTip">QuotaLens is already running in the system tray or edge dock.</sys:String>
+  <sys:String x:Key="AlertLowTitle">Low AI Quota</sys:String>
+  <sys:String x:Key="AlertIdleTitle">Quota Resetting Soon</sys:String>
+  <sys:String x:Key="AlertAuthTitle">Credentials Expired</sys:String>
 </ResourceDictionary>

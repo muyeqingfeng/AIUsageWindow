@@ -2,7 +2,12 @@
 using QuotaLens.Core.Abstractions;
 using QuotaLens.Core.Models;
 using QuotaLens.Providers.ChatGpt;
+using QuotaLens.Providers.Claude;
+using QuotaLens.Providers.DeepSeek;
 using QuotaLens.Providers.Gemini;
+using QuotaLens.Providers.Glm;
+using QuotaLens.Providers.Kimi;
+using QuotaLens.Providers.OpenRouter;
 
 namespace QuotaLens.Providers.Demo;
 
@@ -75,6 +80,11 @@ public static class QuotaProviderRegistry
     [
         new ChatGptCodexProvider(),
         new GeminiQuotaProvider(),
+        new ClaudeCodeProvider(),
+        new DeepSeekProvider(),
+        new OpenRouterProvider(),
+        new GlmProvider(),
+        new KimiProvider(),
         new DemoQuotaProvider(
             new ProviderDescriptor("demo-claude", "Claude Code", "Demo", "#D97757"),
             now => new QuotaSnapshot

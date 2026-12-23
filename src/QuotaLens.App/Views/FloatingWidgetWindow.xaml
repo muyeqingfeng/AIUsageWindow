@@ -9,20 +9,24 @@
         AllowsTransparency="True"
         Background="Transparent"
         ShowInTaskbar="False"
-        ResizeMode="NoResize">
+        ResizeMode="NoResize"
+        UseLayoutRounding="True"
+        TextOptions.TextFormattingMode="Display">
   <Window.ContextMenu>
     <ContextMenu>
       <MenuItem Header="{DynamicResource ActionRefresh}" Click="OnRefreshClick" />
       <Separator />
-      <MenuItem x:Name="TopmostMenuItem"
-                Header="{DynamicResource ActionAlwaysOnTop}"
-                IsCheckable="True"
-                Click="OnToggleTopmostClick" />
+      <MenuItem Header="{DynamicResource LabelFloatingLayer}">
+        <MenuItem x:Name="LayerDesktopItem" Header="{DynamicResource LayerDesktop}" IsCheckable="True" Click="OnLayerDesktopClick" />
+        <MenuItem x:Name="LayerNormalItem" Header="{DynamicResource LayerNormal}" IsCheckable="True" Click="OnLayerNormalClick" />
+        <MenuItem x:Name="LayerTopmostItem" Header="{DynamicResource LayerTopmost}" IsCheckable="True" Click="OnLayerTopmostClick" />
+      </MenuItem>
       <MenuItem x:Name="ClickThroughMenuItem"
                 Header="{DynamicResource ActionClickThrough}"
                 IsCheckable="True"
                 Click="OnToggleClickThroughClick" />
       <Separator />
+      <MenuItem Header="{DynamicResource ActionShowTray}" Click="OnShowTrayClick" />
       <MenuItem Header="{DynamicResource ActionSettings}" Click="OnSettingsClick" />
       <MenuItem Header="{DynamicResource ActionHideFloating}" Click="OnHideClick" />
     </ContextMenu>
@@ -36,10 +40,9 @@
           Margin="8"
           MouseLeftButtonDown="OnSurfaceMouseDown">
     <Border.Effect>
-      <DropShadowEffect BlurRadius="16" ShadowDepth="2" Opacity="0.38" Color="#000000" />
+      <DropShadowEffect BlurRadius="16" ShadowDepth="2" Opacity="0.34" Color="#000000" />
     </Border.Effect>
     <StackPanel>
-      <!-- 顶部标题与快捷按钮 -->
       <Grid Margin="0,0,0,8">
         <Grid.ColumnDefinitions>
           <ColumnDefinition Width="*" />
@@ -84,7 +87,7 @@
 
       <controls:QuotaCardListControl DataContext="{Binding}" />
 
-      <TextBlock Text="{DynamicResource LabelHotkeyHint}"
+      <TextBlock Text="{Binding HotkeyHintText}"
                  Foreground="{DynamicResource TextMutedBrush}"
                  FontSize="9.5"
                  HorizontalAlignment="Center"

@@ -1,4 +1,4 @@
-// QuotaLens 核心枚举定义，统一描述配额类型、消耗节奏、抓取状态与界面形态。
+// QuotaLens 核心枚举定义，统一描述配额类型、节奏、抓取状态、桌面形态与视觉偏好。
 namespace QuotaLens.Core.Models;
 
 /// <summary>
@@ -51,6 +51,35 @@ public enum DisplayModeFlags
     Floating = 1 << 1,
     EdgeDock = 1 << 2,
     TaskbarOverlay = 1 << 3,
+}
+
+/// <summary>
+/// 桌面悬浮窗的窗口层级定位策略。
+/// </summary>
+public enum FloatingWindowLayer
+{
+    Desktop,
+    Normal,
+    Topmost,
+}
+
+/// <summary>
+/// 任务栏嵌入条的水平停靠锚点。
+/// </summary>
+public enum TaskbarAnchor
+{
+    Left,
+    TrayLeft,
+}
+
+/// <summary>
+/// 任务栏嵌入条的视觉排版风格。
+/// </summary>
+public enum TaskbarStyle
+{
+    Rings,
+    MicroBars,
+    ClockStacked,
 }
 
 /// <summary>

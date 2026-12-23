@@ -2,9 +2,10 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
   <SolidColorBrush x:Key="SurfaceWindowBrush" Color="#FAF8FAFC" />
   <SolidColorBrush x:Key="SurfaceSolidBrush" Color="#FFF4F6FA" />
-  <SolidColorBrush x:Key="SurfaceCardBrush" Color="#E6FFFFFF" />
+  <SolidColorBrush x:Key="SurfaceCardBrush" Color="#F0FFFFFF" />
   <SolidColorBrush x:Key="SurfaceCardHoverBrush" Color="#FFF1F5F9" />
   <SolidColorBrush x:Key="SurfaceSubtleBrush" Color="#180F172A" />
+  <SolidColorBrush x:Key="TaskbarHoverBrush" Color="#140F172A" />
   <SolidColorBrush x:Key="BorderSubtleBrush" Color="#220F172A" />
   <SolidColorBrush x:Key="TrackBrush" Color="#1E0F172A" />
   <SolidColorBrush x:Key="TextPrimaryBrush" Color="#FF0F172A" />
@@ -15,5 +16,6 @@
   <SolidColorBrush x:Key="SurplusOverlayBrush" Color="#5CFFFFFF" />
   <SolidColorBrush x:Key="AccentBrush" Color="#FF0284C7" />
   <SolidColorBrush x:Key="ControlBgBrush" Color="#FFFFFFFF" />
+  <SolidColorBrush x:Key="ControlPopupBrush" Color="#FFFFFFFF" />
   <SolidColorBrush x:Key="ControlBorderBrush" Color="#2E0F172A" />
 </ResourceDictionary>

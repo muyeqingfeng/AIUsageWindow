@@ -237,6 +237,7 @@ public sealed class QuotaScheduler : IAsyncDisposable
             }
 
             var context = new ProviderFetchContext(settings, _secretStore, now);
+            var sw = System.Diagnostics.Stopwatch.StartNew();
             QuotaSnapshot snapshot;
             try
             {
@@ -253,11 +254,15 @@ public sealed class QuotaScheduler : IAsyncDisposable
                     ProviderId = provider.Descriptor.Id,
                     DisplayName = provider.Descriptor.DisplayName,
                     Status = ProviderFetchStatus.Unavailable,
+                    StatusMessageKey = "DetailUnexpectedError",
                     StatusDetail = ex.Message,
                     FetchedAtUtc = now,
                     AccentColorHex = provider.Descriptor.AccentColorHex,
                 };
             }
+
+            sw.Stop();
+            snapshot = snapshot with { FetchDurationMs = sw.ElapsedMilliseconds };
 
             if (snapshot.Status == ProviderFetchStatus.Ok)
             {

@@ -7,11 +7,15 @@
     <RootNamespace>QuotaLens.App</RootNamespace>
     <AssemblyName>QuotaLens</AssemblyName>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Resources\QuotaLens.ico</ApplicationIcon>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <!-- 禁用硬件强制堆栈保护兼容未打补丁的早期 Win10 21H2 -->
     <CETCompat>false</CETCompat>
     <StartupObject>QuotaLens.App.App</StartupObject>
   </PropertyGroup>
+  <ItemGroup>
+    <Resource Include="Resources\QuotaLens.ico" />
+  </ItemGroup>
   <ItemGroup>
     <Using Remove="System.Drawing" />
     <Using Remove="System.Windows.Forms" />

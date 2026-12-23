@@ -8,9 +8,11 @@
         Background="Transparent"
         ShowInTaskbar="False"
         Topmost="True"
-        ResizeMode="NoResize">
+        ResizeMode="NoResize"
+        UseLayoutRounding="True"
+        TextOptions.TextFormattingMode="Display">
   <Window.ContextMenu>
-    <ContextMenu>
+    <ContextMenu x:Name="DockContextMenu" Closed="OnContextMenuClosed">
       <MenuItem Header="{DynamicResource ActionRefresh}" Click="OnRefreshClick" />
       <MenuItem Header="{DynamicResource ActionShowTray}" Click="OnShowTrayClick" />
       <MenuItem Header="{DynamicResource ActionSettings}" Click="OnSettingsClick" />
@@ -19,13 +21,21 @@
     </ContextMenu>
   </Window.ContextMenu>
   <Grid MouseEnter="OnDockMouseEnter" MouseLeave="OnDockMouseLeave">
-    <!-- 收起态极细触发条 -->
+    <!-- 收起态高辨识度柔和胶囊手柄，避免与网页滚动条混淆 -->
     <Border x:Name="CollapsedHandle"
             Visibility="Collapsed"
             Background="{DynamicResource AccentBrush}"
-            CornerRadius="3"
-            Opacity="0.82"
-            Cursor="Hand" />
+            BorderBrush="#55FFFFFF"
+            BorderThickness="1"
+            CornerRadius="5"
+            Opacity="0.92"
+            Cursor="Hand">
+      <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+        <Ellipse Width="3" Height="3" Fill="#FFFFFFFF" Margin="0,2" />
+        <Ellipse Width="3" Height="3" Fill="#FFFFFFFF" Margin="0,2" />
+        <Ellipse Width="3" Height="3" Fill="#FFFFFFFF" Margin="0,2" />
+      </StackPanel>
+    </Border>
 
     <!-- 展开态面板 -->
     <Border x:Name="ExpandedPanel"
@@ -34,8 +44,8 @@
             BorderThickness="1"
             CornerRadius="12"
             Padding="12,10">
-      <StackPanel>
-        <Grid Margin="0,0,0,8">
+      <DockPanel LastChildFill="True">
+        <Grid DockPanel.Dock="Top" Margin="0,0,0,8">
           <Grid.ColumnDefinitions>
             <ColumnDefinition Width="*" />
             <ColumnDefinition Width="Auto" />
@@ -66,10 +76,10 @@
           </Grid>
         </Grid>
 
-        <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="520">
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
           <controls:QuotaCardListControl DataContext="{Binding}" />
         </ScrollViewer>
-      </StackPanel>
+      </DockPanel>
     </Border>
   </Grid>
 </Window>

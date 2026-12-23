@@ -158,11 +158,13 @@ public static class ChatGptQuotaParser
         ProviderFetchStatus status,
         string detail,
         DateTimeOffset nowUtc,
-        string? sourceChannel = null) => new()
+        string? sourceChannel = null,
+        string? messageKey = null) => new()
     {
         ProviderId = "chatgpt",
         DisplayName = "ChatGPT / Codex",
         Status = status,
+        StatusMessageKey = messageKey,
         StatusDetail = detail,
         SourceChannel = sourceChannel,
         FetchedAtUtc = nowUtc,

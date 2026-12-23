@@ -8,9 +8,12 @@
   <sys:String x:Key="ActionExit">退出</sys:String>
   <sys:String x:Key="ActionClose">关闭</sys:String>
   <sys:String x:Key="ActionSave">保存</sys:String>
+  <sys:String x:Key="ActionClear">清除</sys:String>
+  <sys:String x:Key="ActionReset">重置</sys:String>
   <sys:String x:Key="ActionOpenPanel">打开面板</sys:String>
+  <sys:String x:Key="ActionShowTray">显示系统托盘</sys:String>
   <sys:String x:Key="ActionClickThrough">鼠标穿透</sys:String>
-  <sys:String x:Key="ActionAlwaysOnTop">窗口置顶</sys:String>
+  <sys:String x:Key="ActionAlwaysOnTop">始终置顶</sys:String>
   <sys:String x:Key="ActionHideFloating">隐藏悬浮窗</sys:String>
 
   <sys:String x:Key="ModeTray">系统托盘</sys:String>
@@ -18,10 +21,26 @@
   <sys:String x:Key="ModeEdgeDock">贴边 Dock</sys:String>
   <sys:String x:Key="ModeTaskbar">任务栏嵌入条</sys:String>
   <sys:String x:Key="ModeAtLeastOneHint">至少保留 1 项显示形态；右键任意形态也可打开设置或恢复托盘。</sys:String>
-  <sys:String x:Key="ActionShowTray">显示系统托盘</sys:String>
+
+  <sys:String x:Key="LayerDesktop">固定在桌面（应用可覆盖，抗 Win+D）</sys:String>
+  <sys:String x:Key="LayerNormal">普通窗口（应用可覆盖，随桌面收起）</sys:String>
+  <sys:String x:Key="LayerTopmost">始终置顶</sys:String>
+  <sys:String x:Key="LabelFloatingLayer">悬浮窗层级</sys:String>
+
+  <sys:String x:Key="LabelTaskbarAnchor">任务栏停靠位置</sys:String>
+  <sys:String x:Key="TaskbarLeft">任务栏最左侧（推荐）</sys:String>
+  <sys:String x:Key="TaskbarTrayLeft">系统托盘左侧</sys:String>
+  <sys:String x:Key="LabelTaskbarStyle">任务栏显示风格</sys:String>
+  <sys:String x:Key="TaskbarStyleRings">透明圆环进度</sys:String>
+  <sys:String x:Key="TaskbarStyleMicroBars">透明极简底条</sys:String>
+  <sys:String x:Key="TaskbarStyleClock">时钟双行超窄</sys:String>
+  <sys:String x:Key="LabelTaskbarOffset">水平微调偏移（px，也可用 Shift+左键拖拽）</sys:String>
+  <sys:String x:Key="ActionResetOffset">重置位置</sys:String>
 
   <sys:String x:Key="EmptyProvidersTitle">暂无可显示的额度</sys:String>
-  <sys:String x:Key="EmptyProvidersHint">可在设置中检查本地登录态，或开启演示数据预览全部形态。</sys:String>
+  <sys:String x:Key="EmptyProvidersHint">可在设置中检查本地登录态、填写 API Key，或开启演示数据预览。</sys:String>
+  <sys:String x:Key="LoadingProvidersTitle">正在检测本地登录态与额度…</sys:String>
+  <sys:String x:Key="LoadingProvidersHint">首次拉取 CLI 数据通常需要几秒，请稍候。</sys:String>
   <sys:String x:Key="DemoBadge">演示</sys:String>
   <sys:String x:Key="Unlimited">无上限</sys:String>
   <sys:String x:Key="LabelRemaining">剩余</sys:String>
@@ -29,7 +48,7 @@
   <sys:String x:Key="LabelResetIn">重置</sys:String>
   <sys:String x:Key="LabelEtaEmpty">预计耗尽</sys:String>
   <sys:String x:Key="LabelLastUpdated">更新于</sys:String>
-  <sys:String x:Key="LabelHotkeyHint">热键 Ctrl+Alt+Shift+Q 切换显隐/解除穿透</sys:String>
+  <sys:String x:Key="LabelHotkeyHintFmt">热键 {0} 切换显隐/解除穿透</sys:String>
   <sys:String x:Key="LabelRecommend">★ 推荐</sys:String>
 
   <sys:String x:Key="PaceComfortable">富余</sys:String>
@@ -47,12 +66,34 @@
   <sys:String x:Key="StatusParseError">解析失败</sys:String>
   <sys:String x:Key="StatusUnavailable">暂不可用</sys:String>
 
+  <sys:String x:Key="DetailMissingCodex">未检测到 ~/.codex/auth.json，请运行 codex login 或在设置中填写 Token。</sys:String>
+  <sys:String x:Key="DetailApiKeyOnly">仅检测到 API Key，订阅额度需运行 codex login 获取登录态。</sys:String>
+  <sys:String x:Key="DetailCodexExpired">ChatGPT 登录态已失效，请运行 codex login 重新登录。</sys:String>
+  <sys:String x:Key="DetailMissingGemini">未找到 Antigravity CLI (agy) 或 ~/.gemini/oauth_creds.json。</sys:String>
+  <sys:String x:Key="DetailGeminiExpired">Gemini OAuth 令牌已过期，请重新登录或切换至 agy CLI 通道。</sys:String>
+  <sys:String x:Key="DetailMissingClaude">未检测到 ~/.claude/.credentials.json，请登录 Claude Code 或填写 Token。</sys:String>
+  <sys:String x:Key="DetailMissingApiKey">请在设置页对应服务商中填写 API Key（DPAPI 加密保存）。</sys:String>
+  <sys:String x:Key="DetailAuthExpired">凭据无效或已过期，请重新登录或更新密钥。</sys:String>
+  <sys:String x:Key="DetailRateLimited">上游接口限速，已自动指数退避重试。</sys:String>
+  <sys:String x:Key="DetailHttpError">上游服务返回异常状态。</sys:String>
+  <sys:String x:Key="DetailNetworkError">网络请求失败，请检查网络连接或代理。</sys:String>
+  <sys:String x:Key="DetailTimeout">请求超时，将在稍后自动重试。</sys:String>
+  <sys:String x:Key="DetailParseError">接口返回格式异常，暂无法解析。</sys:String>
+  <sys:String x:Key="DetailUnexpectedError">采集器发生内部异常，已安全隔离。</sys:String>
+
   <sys:String x:Key="SettingsTitle">QuotaLens 设置</sys:String>
+  <sys:String x:Key="TabAppearance">形态与外观</sys:String>
+  <sys:String x:Key="TabProviders">服务商与凭据</sys:String>
+  <sys:String x:Key="TabUpdates">提醒与更新</sys:String>
+  <sys:String x:Key="TabDiagnostics">运行诊断</sys:String>
+
   <sys:String x:Key="SectionModes">桌面形态（可多选组合）</sys:String>
   <sys:String x:Key="SectionAppearance">外观与语言</sys:String>
-  <sys:String x:Key="SectionFloating">悬浮窗与停靠</sys:String>
+  <sys:String x:Key="SectionFloating">悬浮窗、停靠与任务栏</sys:String>
   <sys:String x:Key="SectionBehavior">刷新、提醒与启动</sys:String>
-  <sys:String x:Key="SectionProviders">服务商与凭据（DPAPI 加密）</sys:String>
+  <sys:String x:Key="SectionProviders">服务商与加密凭据（DPAPI）</sys:String>
+  <sys:String x:Key="SectionUpdates">软件更新</sys:String>
+  <sys:String x:Key="SectionDiagnostics">采集状态与日志</sys:String>
 
   <sys:String x:Key="LabelLanguage">界面语言</sys:String>
   <sys:String x:Key="LangAuto">跟随系统</sys:String>
@@ -71,37 +112,48 @@
   <sys:String x:Key="DockTop">屏幕顶部</sys:String>
   <sys:String x:Key="LabelDockAutoHide">移出自动收起为触发条</sys:String>
   <sys:String x:Key="LabelDockReserve">AppBar 预留桌面工作区</sys:String>
-  <sys:String x:Key="LabelTaskbarCompact">任务栏紧凑排版</sys:String>
   <sys:String x:Key="LabelHideFullscreen">全屏游戏/演示时自动隐藏</sys:String>
+  <sys:String x:Key="LabelShowZeroCredits">显示 0 Credits 点数行</sys:String>
+  <sys:String x:Key="LabelTrayProvider">托盘圆环跟随服务商</sys:String>
+  <sys:String x:Key="TrayAutoCritical">自动（剩余最低项）</sys:String>
+  <sys:String x:Key="LabelGlobalHotkey">全局快捷键（如 Ctrl+Alt+Shift+Q）</sys:String>
+  <sys:String x:Key="HotkeyRegistered">已生效</sys:String>
+  <sys:String x:Key="HotkeyFailed">注册失败（可能被占用或格式有误）</sys:String>
 
-  <sys:String x:Key="LabelPollInterval">后台轮询间隔（秒）</sys:String>
+  <sys:String x:Key="LabelPollInterval">后台轮询间隔（秒，30-3600）</sys:String>
   <sys:String x:Key="LabelLaunchStartup">随 Windows 登录自启</sys:String>
   <sys:String x:Key="LabelNotifications">开启低额与临重置提醒</sys:String>
-  <sys:String x:Key="LabelLowThreshold">低额度告警阈值（%）</sys:String>
-  <sys:String x:Key="LabelIdleHours">重置前闲置提醒窗口（小时）</sys:String>
-  <sys:String x:Key="LabelEnableDemo">显示演示服务商数据（Claude / DeepSeek / GLM）</sys:String>
+  <sys:String x:Key="LabelLowThreshold">低额度告警阈值（%，1-60）</sys:String>
+  <sys:String x:Key="LabelIdleHours">重置前闲置提醒窗口（小时，0.5-48）</sys:String>
+  <sys:String x:Key="LabelEnableDemo">显示演示服务商数据</sys:String>
+  <sys:String x:Key="ValidationNumberError">部分数字输入无效或超出范围，请检查标红提示。</sys:String>
 
-  <sys:String x:Key="LabelEnableChatGpt">启用 ChatGPT / Codex</sys:String>
-  <sys:String x:Key="LabelEnableGemini">启用 Gemini / Antigravity</sys:String>
+  <sys:String x:Key="LabelEnableChatGpt">ChatGPT / Codex</sys:String>
+  <sys:String x:Key="LabelEnableGemini">Gemini / Antigravity</sys:String>
+  <sys:String x:Key="LabelEnableClaude">Claude Code</sys:String>
+  <sys:String x:Key="LabelEnableDeepSeek">DeepSeek API</sys:String>
+  <sys:String x:Key="LabelEnableOpenRouter">OpenRouter</sys:String>
+  <sys:String x:Key="LabelEnableGlm">GLM Coding Plan</sys:String>
+  <sys:String x:Key="LabelEnableKimi">Kimi API</sys:String>
   <sys:String x:Key="LabelGeminiSource">Gemini 采集通道</sys:String>
   <sys:String x:Key="GeminiAuto">自动（优先 agy CLI）</sys:String>
   <sys:String x:Key="GeminiAgy">仅 Antigravity CLI</sys:String>
   <sys:String x:Key="GeminiOAuth">仅 Gemini CLI OAuth</sys:String>
-  <sys:String x:Key="LabelChatGptTokenOverride">ChatGPT Token 覆盖（留空则自动读 ~/.codex/auth.json）</sys:String>
-  <sys:String x:Key="LabelChatGptAccountOverride">ChatGPT Account ID（可选）</sys:String>
-  <sys:String x:Key="LabelSavedTip">已保存并即时生效</sys:String>
-  <sys:String x:Key="AlreadyRunningTip">QuotaLens 已在后台运行，请查看系统托盘图标。</sys:String>
-  <sys:String x:Key="AlertLowTitle">AI 额度偏低</sys:String>
-  <sys:String x:Key="AlertIdleTitle">额度即将重置</sys:String>
-  <sys:String x:Key="AlertAuthTitle">登录凭据已失效</sys:String>
+  <sys:String x:Key="LabelChatGptTokenOverride">Token 覆盖（留空则读 ~/.codex/auth.json）</sys:String>
+  <sys:String x:Key="LabelChatGptAccountOverride">Account ID（可选）</sys:String>
+  <sys:String x:Key="LabelClaudeTokenOverride">Token 覆盖（留空则读 ~/.claude/.credentials.json）</sys:String>
+  <sys:String x:Key="LabelApiKeyHint">API Key（留空保持不变）</sys:String>
+  <sys:String x:Key="CredSaved">已保存</sys:String>
+  <sys:String x:Key="CredNotSet">未配置覆盖</sys:String>
 
-  <sys:String x:Key="SectionUpdates">软件更新</sys:String>
   <sys:String x:Key="LabelCurrentVersion">当前版本</sys:String>
   <sys:String x:Key="PkgPortable">独立单文件版</sys:String>
   <sys:String x:Key="PkgFdd">框架依赖版</sys:String>
   <sys:String x:Key="LabelAutoCheckUpdates">自动静默检查 GitHub 新版本</sys:String>
+  <sys:String x:Key="LabelMirrorPrefix">GitHub 下载镜像前缀（可选 HTTPS）</sys:String>
   <sys:String x:Key="ActionCheckUpdate">检查更新</sys:String>
   <sys:String x:Key="ActionInstallUpdate">立即下载并更新</sys:String>
+  <sys:String x:Key="ActionSkipVersion">跳过此版本</sys:String>
   <sys:String x:Key="ActionOpenRelease">打开 Release 页面</sys:String>
   <sys:String x:Key="UpdateChecking">正在检查更新…</sys:String>
   <sys:String x:Key="UpdateUpToDate">当前已是最新版本</sys:String>
@@ -109,7 +161,19 @@
   <sys:String x:Key="UpdateMenuFmt">发现新版本 {0}</sys:String>
   <sys:String x:Key="UpdateDownloading">正在下载并校验 SHA-256…</sys:String>
   <sys:String x:Key="UpdateApplying">校验通过，正在重启完成更新…</sys:String>
-  <sys:String x:Key="UpdateReadOnlyHint">当前程序目录不可写，请点击右侧打开 Release 页面手动更新。</sys:String>
+  <sys:String x:Key="UpdateSkippedTip">已跳过此版本提醒，可随时手动检查。</sys:String>
+  <sys:String x:Key="UpdateReadOnlyHint">当前程序目录不可写，请点击打开 Release 页面手动更新。</sys:String>
   <sys:String x:Key="UpdateNoAssetHint">此版本暂未包含匹配的压缩包，请前往 Release 页面手动下载。</sys:String>
   <sys:String x:Key="UpdateFailedFmt">更新失败：{0}</sys:String>
+
+  <sys:String x:Key="ActionCopyDiagnostics">复制诊断报告</sys:String>
+  <sys:String x:Key="ActionOpenLogDir">打开日志目录</sys:String>
+  <sys:String x:Key="DiagCopiedTip">已复制脱敏诊断报告</sys:String>
+  <sys:String x:Key="DiagEmpty">尚未完成任何服务商拉取。</sys:String>
+
+  <sys:String x:Key="LabelSavedTip">已保存并即时生效</sys:String>
+  <sys:String x:Key="AlreadyRunningTip">QuotaLens 已在后台运行，请查看系统托盘或贴边触发条。</sys:String>
+  <sys:String x:Key="AlertLowTitle">AI 额度偏低</sys:String>
+  <sys:String x:Key="AlertIdleTitle">额度即将重置</sys:String>
+  <sys:String x:Key="AlertAuthTitle">登录凭据已失效</sys:String>
 </ResourceDictionary>

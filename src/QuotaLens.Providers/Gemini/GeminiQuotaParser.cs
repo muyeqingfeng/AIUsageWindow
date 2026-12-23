@@ -245,11 +245,13 @@ public static class GeminiQuotaParser
         ProviderFetchStatus status,
         string detail,
         DateTimeOffset nowUtc,
-        string? sourceChannel = null) => new()
+        string? sourceChannel = null,
+        string? messageKey = null) => new()
     {
         ProviderId = "gemini",
         DisplayName = "Gemini / Antigravity",
         Status = status,
+        StatusMessageKey = messageKey,
         StatusDetail = detail,
         SourceChannel = sourceChannel,
         FetchedAtUtc = nowUtc,
