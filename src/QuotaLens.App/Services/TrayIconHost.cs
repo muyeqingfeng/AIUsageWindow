@@ -1,16 +1,16 @@
-// 系统托盘宿主：隔离 WinForms NotifyIcon 依赖，提供 GDI 动态百分比进度环与原生通知。
+// 系统托盘宿主：隔离 WinForms NotifyIcon 依赖，使用统一品牌图标 QuotaLens.ico 与原生通知。
 using System.Drawing;
-using System.Drawing.Drawing2D;
-using System.Drawing.Text;
+using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
+using System.Windows.Media.Imaging;
 using QuotaLens.Core.Abstractions;
 using QuotaLens.Core.Models;
 
 namespace QuotaLens.App.Services;
 
 /// <summary>
-/// 封装系统托盘图标、右键快捷菜单与动态进度环图标绘制。
+/// 封装系统托盘品牌图标、右键快捷菜单与气泡通知。
 /// </summary>
 public sealed class TrayIconHost : IAlertNotifier, IDisposable
 {
@@ -26,8 +26,7 @@ public sealed class TrayIconHost : IAlertNotifier, IDisposable
     private readonly Action _onExit;
     private readonly Func<string?> _getAvailableUpdateTag;
 
-    private Icon? _currentIcon;
-    private int _lastRenderedPercent = int.MinValue;
+    private readonly Icon _brandIcon;
 
     /// <summary>
     /// 初始化系统托盘宿主。
@@ -73,10 +72,12 @@ public sealed class TrayIconHost : IAlertNotifier, IDisposable
         _onExit = onExit;
         _getAvailableUpdateTag = getAvailableUpdateTag ?? (() => null);
 
+        _brandIcon = LoadBrandIcon();
         _menu = new ContextMenuStrip();
         _notifyIcon = new NotifyIcon
         {
             ContextMenuStrip = _menu,
+            Icon = _brandIcon,
             Visible = false,
             Text = "QuotaLens",
         };
@@ -102,32 +103,21 @@ public sealed class TrayIconHost : IAlertNotifier, IDisposable
     }
 
     /// <summary>
-    /// 依据当前最紧缺的剩余百分比重绘托盘图标并更新悬停提示。
+    /// 更新系统托盘悬停提示（图标统一使用 QuotaLens.ico 品牌图标）。
     /// </summary>
     /// <remarks>
     /// Parameters
     /// ----------
     /// remainingPercent : double?
-    ///     最紧缺指标的剩余百分比（0 到 100）。
+    ///     最紧缺指标的剩余百分比（保留签名以兼容调用方）。
     /// tooltip : string
     ///     悬停提示文本（自动裁剪至 NotifyIcon 限制长度）。
     /// </remarks>
     public void UpdateMetric(double? remainingPercent, string tooltip)
     {
+        _ = remainingPercent;
         var safeTip = tooltip.Length > 63 ? tooltip[..63] : tooltip;
         _notifyIcon.Text = safeTip;
-
-        var rounded = remainingPercent is { } p ? (int)Math.Round(Math.Clamp(p, 0, 100)) : -1;
-        if (rounded == _lastRenderedPercent)
-        {
-            return;
-        }
-
-        _lastRenderedPercent = rounded;
-        var nextIcon = RenderRingIcon(rounded);
-        _notifyIcon.Icon = nextIcon;
-        _currentIcon?.Dispose();
-        _currentIcon = nextIcon;
     }
 
     /// <summary>
@@ -219,7 +209,7 @@ public sealed class TrayIconHost : IAlertNotifier, IDisposable
     {
         _notifyIcon.Visible = false;
         _notifyIcon.Dispose();
-        _currentIcon?.Dispose();
+        _brandIcon.Dispose();
         _menu.Dispose();
     }
 
@@ -233,66 +223,60 @@ public sealed class TrayIconHost : IAlertNotifier, IDisposable
         _menu.Items.Add(item);
     }
 
-    private static Icon RenderRingIcon(int remainingPercent)
+    private static Icon LoadBrandIcon()
     {
-        const int size = 32;
-        using var bmp = new Bitmap(size, size);
-        using (var g = Graphics.FromImage(bmp))
-        {
-            g.SmoothingMode = SmoothingMode.AntiAlias;
-            g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
-            g.Clear(Color.Transparent);
-
-            using var bgBrush = new SolidBrush(Color.FromArgb(240, 20, 26, 36));
-            g.FillEllipse(bgBrush, 1, 1, size - 2, size - 2);
-
-            using var trackPen = new Pen(Color.FromArgb(75, 255, 255, 255), 3.2f);
-            g.DrawEllipse(trackPen, 3, 3, size - 6, size - 6);
-
-            var arcColor = remainingPercent switch
-            {
-                < 0 => Color.FromArgb(148, 163, 184),
-                <= 20 => Color.FromArgb(239, 68, 68),
-                <= 45 => Color.FromArgb(245, 158, 11),
-                <= 75 => Color.FromArgb(56, 189, 248),
-                _ => Color.FromArgb(34, 197, 94),
-            };
-
-            if (remainingPercent >= 0)
-            {
-                var sweep = Math.Max(4f, 360f * remainingPercent / 100f);
-                using var arcPen = new Pen(arcColor, 3.2f) { StartCap = LineCap.Round, EndCap = LineCap.Round };
-                g.DrawArc(arcPen, 3, 3, size - 6, size - 6, -90f, sweep);
-            }
-
-            var label = remainingPercent switch
-            {
-                < 0 => "AI",
-                100 => "99",
-                _ => remainingPercent.ToString(System.Globalization.CultureInfo.InvariantCulture),
-            };
-
-            using var font = new Font("Segoe UI", remainingPercent < 0 ? 9f : 9.5f, FontStyle.Bold, GraphicsUnit.Pixel);
-            using var textBrush = new SolidBrush(Color.White);
-            var format = new StringFormat
-            {
-                Alignment = StringAlignment.Center,
-                LineAlignment = StringAlignment.Center,
-            };
-            g.DrawString(label, font, textBrush, new RectangleF(0, 0.5f, size, size), format);
-        }
-
-        var hIcon = bmp.GetHicon();
         try
         {
-            using var temp = Icon.FromHandle(hIcon);
-            return (Icon)temp.Clone();
+            var resource = System.Windows.Application.GetResourceStream(
+                new Uri("pack://application:,,,/Resources/QuotaLens.ico"));
+            if (resource?.Stream is { } stream)
+            {
+                using (stream)
+                {
+                    // 用 WPF 解码 PNG 压缩 ICO 帧，避免 GDI+ 直接转换出现花屏
+                    var decoder = BitmapDecoder.Create(
+                        stream,
+                        BitmapCreateOptions.PreservePixelFormat,
+                        BitmapCacheOption.OnLoad);
+                    var targetSize = Math.Clamp(SystemInformation.SmallIconSize.Width, 16, 64);
+                    var frame = decoder.Frames
+                        .OrderBy(f => f.PixelWidth)
+                        .FirstOrDefault(f => f.PixelWidth >= targetSize)
+                        ?? decoder.Frames[^1];
+
+                    var encoder = new PngBitmapEncoder();
+                    encoder.Frames.Add(BitmapFrame.Create(frame));
+                    using var pngStream = new MemoryStream();
+                    encoder.Save(pngStream);
+                    pngStream.Position = 0;
+
+                    using var bmp = new Bitmap(pngStream);
+                    var hIcon = bmp.GetHicon();
+                    try
+                    {
+                        using var temp = Icon.FromHandle(hIcon);
+                        return (Icon)temp.Clone();
+                    }
+                    finally
+                    {
+                        // 复制托管 Icon 后立刻释放原始 HICON 避免句柄泄漏
+                        _ = DestroyIcon(hIcon);
+                    }
+                }
+            }
         }
-        finally
+        catch
         {
-            // 复制托管 Icon 后立刻释放原始 HICON 避免句柄泄漏
-            _ = DestroyIcon(hIcon);
+            // 资源读取异常时回退至可执行文件内嵌图标
         }
+
+        var exePath = Environment.ProcessPath;
+        if (!string.IsNullOrWhiteSpace(exePath) && Icon.ExtractAssociatedIcon(exePath) is { } associated)
+        {
+            return associated;
+        }
+
+        return (Icon)SystemIcons.Application.Clone();
     }
 
     [DllImport("user32.dll", SetLastError = true)]

@@ -110,21 +110,39 @@ public static class SelfUpdater
             return false;
         }
 
-        var parentTemp = Path.GetDirectoryName(stagedDir.TrimEnd(Path.DirectorySeparatorChar)) ?? Path.GetTempPath();
-        var scriptPath = Path.Combine(parentTemp, "apply-update.cmd");
+        var stagedTrimmed = stagedDir.TrimEnd(Path.DirectorySeparatorChar);
+        var cleanupDir = Path.GetDirectoryName(stagedTrimmed) ?? stagedTrimmed;
+        var scriptDir = Path.GetDirectoryName(cleanupDir) ?? Path.GetTempPath();
+        Directory.CreateDirectory(scriptDir);
+        var scriptPath = Path.Combine(scriptDir, "apply-update.cmd");
+        var logPath = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "QuotaLens",
+            "update.log");
+        var logDir = Path.GetDirectoryName(logPath);
+        if (!string.IsNullOrWhiteSpace(logDir))
+        {
+            Directory.CreateDirectory(logDir);
+        }
+
         var scriptContent = BuildScript(
             Environment.ProcessId,
-            stagedDir.TrimEnd(Path.DirectorySeparatorChar),
+            stagedTrimmed,
             targetDir.TrimEnd(Path.DirectorySeparatorChar),
             exePath,
-            isPortable);
+            isPortable,
+            logPath);
 
-        File.WriteAllText(scriptPath, scriptContent, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+        // cmd.exe 解析 UTF-8 无 BOM 批处理时必须使用 CRLF，避免 goto 标签偏移错位
+        var crlfContent = scriptContent.Replace("\r\n", "\n", StringComparison.Ordinal).Replace("\n", "\r\n", StringComparison.Ordinal);
+        File.WriteAllText(scriptPath, crlfContent, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
 
         var psi = new ProcessStartInfo
         {
             FileName = "cmd.exe",
             Arguments = $"/d /c \"\"{scriptPath}\"\"",
+            // 使用系统临时目录作为工作目录，防止占用待清理的更新目录
+            WorkingDirectory = Path.GetTempPath(),
             UseShellExecute = false,
             CreateNoWindow = true,
             WindowStyle = ProcessWindowStyle.Hidden,
@@ -149,40 +167,87 @@ public static class SelfUpdater
     ///     更新完成后要重启的主程序路径。
     /// isPortable : bool
     ///     是否仅替换单一可执行文件。
+    /// logPath : string?
+    ///     可选更新日志绝对路径；为空时默认写入临时更新目录旁。
     ///
     /// Returns
     /// -------
     /// string
-    ///     批处理脚本文本。
+    ///     采用 CRLF 换行的批处理脚本文本。
     /// </remarks>
-    public static string BuildScript(int pid, string stagedDir, string targetDir, string exePath, bool isPortable)
+    public static string BuildScript(
+        int pid,
+        string stagedDir,
+        string targetDir,
+        string exePath,
+        bool isPortable,
+        string? logPath = null)
     {
-        // 严禁使用 /MIR 或 /PURGE，避免用户将便携 exe 放在桌面/下载目录时误删个人文件
-        var copyCommand = isPortable
-            ? $"copy /Y \"{stagedDir}\\QuotaLens.exe\" \"{exePath}\" >nul"
-            : $"robocopy \"{stagedDir}\" \"{targetDir}\" /E /IS /IT /R:5 /W:1 /NFL /NDL /NJH /NJS /NC /NS >nul";
-
         var cleanupDir = Path.GetDirectoryName(stagedDir) ?? stagedDir;
-        return $"""
+        var resolvedLogPath = string.IsNullOrWhiteSpace(logPath)
+            ? Path.Combine(cleanupDir, "update.log")
+            : logPath;
+
+        // 严禁使用 /MIR 或 /PURGE，避免用户将便携 exe 放在桌面/下载目录时误删个人文件
+        var copyStep = isPortable
+            ? $"""
+copy /Y "{stagedDir}\QuotaLens.exe" "{exePath}" >>"%UPDATE_LOG%" 2>&1
+set "COPY_ERR=%ERRORLEVEL%"
+if "%COPY_ERR%"=="0" goto copy_ok
+"""
+            : $"""
+robocopy "{stagedDir}" "{targetDir}" /E /IS /IT /R:2 /W:1 /NFL /NDL /NJH /NJS /NC /NS >>"%UPDATE_LOG%" 2>&1
+set "COPY_ERR=%ERRORLEVEL%"
+if %COPY_ERR% LSS 8 goto copy_ok
+""";
+
+        var script = $"""
 @echo off
 chcp 65001 >nul
 setlocal
-set "PID={pid}"
-set /a TRIES=0
+set "OLD_PID={pid}"
+set "UPDATE_LOG={resolvedLogPath}"
+set /a WAIT_TRIES=0
+echo [%DATE% %TIME%] Update started for PID=%OLD_PID%, portable={isPortable}>>"%UPDATE_LOG%"
+
 :wait_loop
-tasklist /FI "PID eq %PID%" /FO CSV /NH 2>nul | find "\"%PID%\"" >nul
-if errorlevel 1 goto do_copy
-set /a TRIES+=1
-if %TRIES% GEQ 40 goto do_copy
-ping -n 1 -w 500 127.0.0.1 >nul
+set "FOUND="
+for /f "tokens=2 delims=," %%A in ('tasklist /FI "PID eq %OLD_PID%" /FO CSV /NH 2^>nul') do if /i "%%~A"=="%OLD_PID%" set "FOUND=1"
+if not defined FOUND goto do_copy
+set /a WAIT_TRIES+=1
+if %WAIT_TRIES% GEQ 30 (
+  echo [%DATE% %TIME%] Wait timeout after %WAIT_TRIES%s, attempting copy anyway.>>"%UPDATE_LOG%"
+  goto do_copy
+)
+ping -n 2 127.0.0.1 >nul
 goto wait_loop
 
 :do_copy
-{copyCommand}
+set /a COPY_TRIES=0
+
+:copy_loop
+{copyStep.TrimEnd()}
+set /a COPY_TRIES+=1
+echo [%DATE% %TIME%] Copy attempt %COPY_TRIES% failed with code %COPY_ERR%.>>"%UPDATE_LOG%"
+if %COPY_TRIES% GEQ 10 goto copy_failed
+ping -n 2 127.0.0.1 >nul
+goto copy_loop
+
+:copy_ok
+echo [%DATE% %TIME%] Copy succeeded on attempt after %COPY_TRIES% retries, launching updated exe.>>"%UPDATE_LOG%"
 start "" "{exePath}"
-ping -n 2 -w 500 127.0.0.1 >nul
+ping -n 2 127.0.0.1 >nul
+cd /d "%TEMP%" >nul 2>&1
 rmdir /S /Q "{cleanupDir}" >nul 2>&1
 endlocal
+exit /b 0
+
+:copy_failed
+echo [%DATE% %TIME%] Update failed with code %COPY_ERR%; preserving "{cleanupDir}" and relaunching existing exe.>>"%UPDATE_LOG%"
+start "" "{exePath}"
+endlocal & exit /b %COPY_ERR%
 """;
+
+        return script.Replace("\r\n", "\n", StringComparison.Ordinal).Replace("\n", "\r\n", StringComparison.Ordinal);
     }
 }
