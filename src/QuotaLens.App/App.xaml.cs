@@ -1,5 +1,6 @@
-// QuotaLens 应用入口与生命周期编排器，统一驱动四大桌面形态、调度器、热键与系统事件。
+// QuotaLens 应用入口与生命周期编排器，统一驱动四大桌面形态、调度器、更新检查、热键与系统事件。
 using System.IO;
+using System.Reflection;
 using System.Windows;
 using System.Windows.Threading;
 using Microsoft.Win32;
@@ -39,6 +40,11 @@ public partial class App : Application
     private SettingsWindow? _settingsWindow;
 
     private DispatcherTimer _uiRefreshTimer = null!;
+    private AppUpdateService _updateService = null!;
+    private Version _currentVersion = new(0, 1, 0);
+    private bool _isPortableBuild;
+    private UpdateCheckResult? _availableUpdate;
+    private DateTimeOffset _lastUpdateCheckUtc = DateTimeOffset.MinValue;
     private AppSettings _settings = null!;
     private bool _temporarilyHiddenByHotkey;
     private bool _hiddenByFullscreen;
@@ -98,6 +104,10 @@ public partial class App : Application
         _theme.Apply(_settings.Theme);
 
         _alertEvaluator = new AlertEvaluator();
+        _updateService = new AppUpdateService();
+        _currentVersion = ResolveCurrentVersion();
+        _isPortableBuild = SelfUpdater.IsPortableBuild();
+
         _mainViewModel = new MainViewModel(
             _loc,
             refreshAction: () => _scheduler.RefreshAllAsync(),
@@ -113,7 +123,8 @@ public partial class App : Application
             onRefresh: () => _mainViewModel.RefreshCommand.Execute(null),
             onOpenSettings: OpenSettings,
             onSwitchLanguage: SwitchLanguage,
-            onExit: ExitApplication);
+            onExit: ExitApplication,
+            getAvailableUpdateTag: () => _availableUpdate?.TagName);
 
         _hotkeyService = new GlobalHotkeyService();
         _hotkeyService.HotkeyPressed += (_, _) => OnGlobalHotkeyPressed();
@@ -144,6 +155,11 @@ public partial class App : Application
         if (e.Args.Contains("--settings", StringComparer.OrdinalIgnoreCase))
         {
             OpenSettings();
+        }
+
+        if (_settings.AutoCheckUpdates)
+        {
+            _ = ScheduleSilentUpdateCheckAsync();
         }
     }
 
@@ -436,6 +452,76 @@ public partial class App : Application
         {
             _mainViewModel.RebuildCards(_settings);
         }
+
+        if (_settings.AutoCheckUpdates && DateTimeOffset.UtcNow - _lastUpdateCheckUtc >= TimeSpan.FromHours(12))
+        {
+            _ = CheckForUpdateCoreAsync(CancellationToken.None);
+        }
+    }
+
+    private async Task ScheduleSilentUpdateCheckAsync()
+    {
+        await Task.Delay(TimeSpan.FromSeconds(15)).ConfigureAwait(false);
+        await CheckForUpdateCoreAsync(CancellationToken.None).ConfigureAwait(false);
+    }
+
+    private async Task<UpdateCheckResult> CheckForUpdateCoreAsync(CancellationToken cancellationToken)
+    {
+        _lastUpdateCheckUtc = DateTimeOffset.UtcNow;
+        var result = await _updateService
+            .CheckForUpdateAsync(_currentVersion, _isPortableBuild, cancellationToken)
+            .ConfigureAwait(false);
+
+        if (result.Status == UpdateCheckStatus.UpdateAvailable)
+        {
+            _availableUpdate = result;
+            _ = Dispatcher.BeginInvoke(() =>
+            {
+                _mainViewModel.SetAvailableUpdate(result.TagName);
+                _trayHost.RebuildMenu();
+            });
+        }
+        else if (result.Status == UpdateCheckStatus.UpToDate)
+        {
+            _availableUpdate = null;
+            _ = Dispatcher.BeginInvoke(() =>
+            {
+                _mainViewModel.SetAvailableUpdate(null);
+                _trayHost.RebuildMenu();
+            });
+        }
+
+        return result;
+    }
+
+    private async Task<bool> InstallUpdateCoreAsync(
+        UpdateCheckResult update,
+        IProgress<double> progress,
+        CancellationToken cancellationToken)
+    {
+        var stagedDir = await _updateService
+            .DownloadVerifyAndExtractAsync(update, progress, cancellationToken)
+            .ConfigureAwait(false);
+
+        var launched = SelfUpdater.LaunchApplyScript(stagedDir, _isPortableBuild);
+        if (launched)
+        {
+            _ = Dispatcher.BeginInvoke(Shutdown);
+        }
+
+        return launched;
+    }
+
+    private static Version ResolveCurrentVersion()
+    {
+        var entry = Assembly.GetEntryAssembly();
+        var infoAttr = entry?.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
+        if (AppUpdateService.ParseVersionTag(infoAttr) is { } parsed)
+        {
+            return parsed;
+        }
+
+        return entry?.GetName().Version ?? new Version(0, 1, 0);
     }
 
     private void OnPowerModeChanged(object sender, PowerModeChangedEventArgs e)
@@ -473,7 +559,12 @@ public partial class App : Application
                 _temporarilyHiddenByHotkey = false;
                 ApplyAllSettings();
                 _ = _scheduler.RefreshAllAsync();
-            });
+            },
+            _currentVersion,
+            _isPortableBuild,
+            _availableUpdate,
+            CheckForUpdateCoreAsync,
+            InstallUpdateCoreAsync);
         _settingsWindow.Closed += (_, _) => _settingsWindow = null;
         _settingsWindow.Show();
         _settingsWindow.Activate();

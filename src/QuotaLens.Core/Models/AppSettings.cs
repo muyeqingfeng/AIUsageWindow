@@ -47,6 +47,8 @@ namespace QuotaLens.Core.Models;
 ///     触发重置前闲置提醒的最小剩余百分比。
 /// EnableDemoProviders : bool
 ///     无真实凭据或调试 UI 时是否展示演示数据。
+/// AutoCheckUpdates : bool
+///     是否自动静默检查 GitHub Releases 新版本。
 /// EnabledProviders : HashSet&lt;string&gt;
 ///     允许后台轮询的服务商 ID 集合。
 /// GeminiSource : GeminiSourceMode
@@ -93,6 +95,8 @@ public sealed class AppSettings
     public double IdleResetMinRemainingPercent { get; set; } = 50.0;
 
     public bool EnableDemoProviders { get; set; }
+
+    public bool AutoCheckUpdates { get; set; } = true;
 
     public HashSet<string> EnabledProviders { get; set; } = new(StringComparer.OrdinalIgnoreCase)
     {

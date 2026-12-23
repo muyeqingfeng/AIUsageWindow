@@ -167,7 +167,7 @@
                                    VerticalAlignment="Center" />
                       </Grid>
 
-                      <!-- 进度条与时间刻度线 -->
+                      <!-- 进度条与时间刻度线（统一按剩余比例显示，与右侧“XX% 剩余”直观一致） -->
                       <Grid x:Name="BarTrack"
                             Height="6"
                             Visibility="{Binding HasPercent, Converter={StaticResource BoolToVis}}">
@@ -178,11 +178,11 @@
                           <Border.Width>
                             <MultiBinding Converter="{StaticResource PctWidth}">
                               <Binding ElementName="BarTrack" Path="ActualWidth" />
-                              <Binding Path="UsedPercent" />
+                              <Binding Path="RemainingPercent" />
                             </MultiBinding>
                           </Border.Width>
                         </Border>
-                        <!-- 窗口时间进度刻度线，一眼区分已用是否超前 -->
+                        <!-- 窗口剩余时间参考刻度线：彩色条高于刻度线即表示额度富余 -->
                         <Rectangle Width="2"
                                    Height="10"
                                    VerticalAlignment="Center"
@@ -192,7 +192,7 @@
                           <Rectangle.Margin>
                             <MultiBinding Converter="{StaticResource PctMargin}">
                               <Binding ElementName="BarTrack" Path="ActualWidth" />
-                              <Binding Path="ElapsedPercent" />
+                              <Binding Path="RemainingTimePercent" />
                             </MultiBinding>
                           </Rectangle.Margin>
                         </Rectangle>

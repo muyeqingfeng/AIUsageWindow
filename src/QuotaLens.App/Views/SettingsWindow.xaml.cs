@@ -1,10 +1,13 @@
-// 设置窗口逻辑：负责非敏感配置编辑与 DPAPI 敏感凭据加密写入，不回显已有密钥明文。
+// 设置窗口逻辑：负责非敏感配置编辑、DPAPI 凭据写入与手动/自动更新交互。
+using System.Diagnostics;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using QuotaLens.App.Services;
 using QuotaLens.Core.Abstractions;
 using QuotaLens.Core.Models;
+using QuotaLens.Core.Services;
+using QuotaLens.Platform.Win32.SystemIntegration;
 using QuotaLens.Platform.Win32.Windowing;
 using QuotaLens.Providers.ChatGpt;
 
@@ -13,6 +16,7 @@ namespace QuotaLens.App.Views;
 /// <summary>
 /// QuotaLens 集中配置与凭据管理窗口。
 /// </summary>
+[System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "CA1001", Justification = "_updateCts 已在窗口 Closed 事件中取消并释放。")]
 public partial class SettingsWindow : Window
 {
     private readonly AppSettings _settings;
@@ -20,6 +24,12 @@ public partial class SettingsWindow : Window
     private readonly LocalizationService _loc;
     private readonly ThemeService _theme;
     private readonly Action<AppSettings> _onSaved;
+    private readonly Func<CancellationToken, Task<UpdateCheckResult>> _checkUpdateAsync;
+    private readonly Func<UpdateCheckResult, IProgress<double>, CancellationToken, Task<bool>> _installUpdateAsync;
+    private readonly Version _currentVersion;
+    private readonly bool _isPortableBuild;
+    private UpdateCheckResult? _latestResult;
+    private CancellationTokenSource? _updateCts;
 
     /// <summary>
     /// 初始化设置窗口并回填当前配置值。
@@ -37,13 +47,28 @@ public partial class SettingsWindow : Window
     ///     主题服务。
     /// onSaved : Action&lt;AppSettings&gt;
     ///     保存后触发的即时应用回调。
+    /// currentVersion : Version
+    ///     当前运行版本号。
+    /// isPortableBuild : bool
+    ///     当前是否为独立单文件便携版。
+    /// initialUpdate : UpdateCheckResult?
+    ///     后台已检查到的可用更新缓存。
+    /// checkUpdateAsync : Func&lt;CancellationToken, Task&lt;UpdateCheckResult&gt;&gt;
+    ///     触发检查更新的异步回调。
+    /// installUpdateAsync : Func&lt;UpdateCheckResult, IProgress&lt;double&gt;, CancellationToken, Task&lt;bool&gt;&gt;
+    ///     下载校验并触发自替换重启的异步回调。
     /// </remarks>
     public SettingsWindow(
         AppSettings settings,
         ISecretStore secretStore,
         LocalizationService loc,
         ThemeService theme,
-        Action<AppSettings> onSaved)
+        Action<AppSettings> onSaved,
+        Version currentVersion,
+        bool isPortableBuild,
+        UpdateCheckResult? initialUpdate,
+        Func<CancellationToken, Task<UpdateCheckResult>> checkUpdateAsync,
+        Func<UpdateCheckResult, IProgress<double>, CancellationToken, Task<bool>> installUpdateAsync)
     {
         InitializeComponent();
         _settings = settings;
@@ -51,12 +76,27 @@ public partial class SettingsWindow : Window
         _loc = loc;
         _theme = theme;
         _onSaved = onSaved;
+        _currentVersion = currentVersion;
+        _isPortableBuild = isPortableBuild;
+        _latestResult = initialUpdate;
+        _checkUpdateAsync = checkUpdateAsync;
+        _installUpdateAsync = installUpdateAsync;
 
         SourceInitialized += (_, _) => WindowChromeHelper.ApplyDwmPreferences(this, _theme.IsDark);
         _theme.ThemeChanged += OnThemeChanged;
-        Closed += (_, _) => _theme.ThemeChanged -= OnThemeChanged;
+        Closed += (_, _) =>
+        {
+            _theme.ThemeChanged -= OnThemeChanged;
+            _updateCts?.Cancel();
+            _updateCts?.Dispose();
+        };
 
         LoadFromSettings();
+        RenderVersionInfo();
+        if (_latestResult is not null)
+        {
+            RenderUpdateResult(_latestResult);
+        }
     }
 
     private void OnThemeChanged(object? sender, EventArgs e)
@@ -93,9 +133,10 @@ public partial class SettingsWindow : Window
         TxtLowThreshold.Text = _settings.LowQuotaThresholdPercent.ToString("0.#", CultureInfo.InvariantCulture);
         TxtIdleHours.Text = _settings.IdleResetReminderHours.ToString("0.#", CultureInfo.InvariantCulture);
 
-        ChkNotifications.IsChecked = _settings.EnableNotifications;
-        ChkStartup.IsChecked = _settings.LaunchAtStartup;
-        ChkDemo.IsChecked = _settings.EnableDemoProviders;
+            ChkNotifications.IsChecked = _settings.EnableNotifications;
+            ChkStartup.IsChecked = _settings.LaunchAtStartup;
+            ChkDemo.IsChecked = _settings.EnableDemoProviders;
+            ChkAutoUpdate.IsChecked = _settings.AutoCheckUpdates;
 
             ChkChatGpt.IsChecked = _settings.EnabledProviders.Contains("chatgpt");
             ChkGemini.IsChecked = _settings.EnabledProviders.Contains("gemini");
@@ -190,6 +231,7 @@ public partial class SettingsWindow : Window
         _settings.EnableNotifications = ChkNotifications.IsChecked == true;
         _settings.LaunchAtStartup = ChkStartup.IsChecked == true;
         _settings.EnableDemoProviders = ChkDemo.IsChecked == true;
+        _settings.AutoCheckUpdates = ChkAutoUpdate.IsChecked == true;
 
         _settings.EnabledProviders.Clear();
         if (ChkChatGpt.IsChecked == true) _settings.EnabledProviders.Add("chatgpt");
@@ -225,6 +267,147 @@ public partial class SettingsWindow : Window
     }
 
     private void OnCloseClick(object sender, RoutedEventArgs e) => Close();
+
+    private void RenderVersionInfo()
+    {
+        var pkgLabel = _loc.GetString(_isPortableBuild ? "PkgPortable" : "PkgFdd");
+        TxtVersionInfo.Text = $"{_loc.GetString("LabelCurrentVersion")}: v{_currentVersion.ToString(3)} · {pkgLabel}";
+    }
+
+    private void RenderUpdateResult(UpdateCheckResult result)
+    {
+        _latestResult = result;
+        BtnOpenRelease.Visibility = !string.IsNullOrWhiteSpace(result.ReleaseUrl)
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+
+        switch (result.Status)
+        {
+            case UpdateCheckStatus.UpToDate:
+                BtnInstallUpdate.Visibility = Visibility.Collapsed;
+                TxtReleaseNotes.Visibility = Visibility.Collapsed;
+                TxtUpdateStatus.Text = _loc.GetString("UpdateUpToDate");
+                break;
+
+            case UpdateCheckStatus.UpdateAvailable:
+                var baseMsg = string.Format(CultureInfo.CurrentCulture, _loc.GetString("UpdateAvailableFmt"), result.TagName);
+                var hasAsset = !string.IsNullOrWhiteSpace(result.AssetDownloadUrl) && !string.IsNullOrWhiteSpace(result.ChecksumsUrl);
+                var writable = SelfUpdater.IsInstallDirectoryWritable();
+
+                if (!hasAsset)
+                {
+                    BtnInstallUpdate.Visibility = Visibility.Collapsed;
+                    TxtUpdateStatus.Text = $"{baseMsg} · {_loc.GetString("UpdateNoAssetHint")}";
+                }
+                else if (!writable)
+                {
+                    BtnInstallUpdate.Visibility = Visibility.Collapsed;
+                    TxtUpdateStatus.Text = $"{baseMsg} · {_loc.GetString("UpdateReadOnlyHint")}";
+                }
+                else
+                {
+                    BtnInstallUpdate.Visibility = Visibility.Visible;
+                    TxtUpdateStatus.Text = baseMsg;
+                }
+
+                if (!string.IsNullOrWhiteSpace(result.ReleaseNotes))
+                {
+                    TxtReleaseNotes.Text = result.ReleaseNotes;
+                    TxtReleaseNotes.Visibility = Visibility.Visible;
+                }
+                else
+                {
+                    TxtReleaseNotes.Visibility = Visibility.Collapsed;
+                }
+                break;
+
+            case UpdateCheckStatus.Error:
+                BtnInstallUpdate.Visibility = Visibility.Collapsed;
+                TxtReleaseNotes.Visibility = Visibility.Collapsed;
+                TxtUpdateStatus.Text = string.Format(CultureInfo.CurrentCulture, _loc.GetString("UpdateFailedFmt"), result.ErrorMessage);
+                break;
+        }
+    }
+
+    private async void OnCheckUpdateClick(object sender, RoutedEventArgs e)
+    {
+        _updateCts?.Cancel();
+        _updateCts?.Dispose();
+        _updateCts = new CancellationTokenSource();
+
+        BtnCheckUpdate.IsEnabled = false;
+        BtnInstallUpdate.Visibility = Visibility.Collapsed;
+        TxtUpdateStatus.Text = _loc.GetString("UpdateChecking");
+
+        try
+        {
+            var result = await _checkUpdateAsync(_updateCts.Token);
+            RenderVersionInfo();
+            RenderUpdateResult(result);
+        }
+        catch (OperationCanceledException)
+        {
+            // 窗口关闭时取消忽略
+        }
+        catch (Exception ex)
+        {
+            TxtUpdateStatus.Text = string.Format(CultureInfo.CurrentCulture, _loc.GetString("UpdateFailedFmt"), ex.Message);
+        }
+        finally
+        {
+            BtnCheckUpdate.IsEnabled = true;
+        }
+    }
+
+    private async void OnInstallUpdateClick(object sender, RoutedEventArgs e)
+    {
+        if (_latestResult is not { Status: UpdateCheckStatus.UpdateAvailable } target)
+        {
+            return;
+        }
+
+        _updateCts?.Cancel();
+        _updateCts?.Dispose();
+        _updateCts = new CancellationTokenSource();
+
+        BtnCheckUpdate.IsEnabled = false;
+        BtnInstallUpdate.IsEnabled = false;
+        UpdateProgress.Value = 0;
+        UpdateProgress.Visibility = Visibility.Visible;
+        TxtUpdateStatus.Text = _loc.GetString("UpdateDownloading");
+
+        var progress = new Progress<double>(pct => UpdateProgress.Value = pct);
+        try
+        {
+            var launched = await _installUpdateAsync(target, progress, _updateCts.Token);
+            if (launched)
+            {
+                TxtUpdateStatus.Text = _loc.GetString("UpdateApplying");
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // 取消下载不弹错
+        }
+        catch (Exception ex)
+        {
+            UpdateProgress.Visibility = Visibility.Collapsed;
+            TxtUpdateStatus.Text = string.Format(CultureInfo.CurrentCulture, _loc.GetString("UpdateFailedFmt"), ex.Message);
+            BtnCheckUpdate.IsEnabled = true;
+            BtnInstallUpdate.IsEnabled = true;
+        }
+    }
+
+    private void OnOpenReleaseClick(object sender, RoutedEventArgs e)
+    {
+        var url = _latestResult?.ReleaseUrl;
+        if (string.IsNullOrWhiteSpace(url) || !url.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        _ = Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+    }
 
     private static void SelectComboByTag(ComboBox combo, string tag)
     {

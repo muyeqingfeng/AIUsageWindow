@@ -192,6 +192,72 @@
             <TextBox x:Name="TxtChatGptAccount" Padding="6,4" />
           </StackPanel>
         </Border>
+
+        <!-- 软件更新 -->
+        <Border Background="{DynamicResource SurfaceCardBrush}"
+                BorderBrush="{DynamicResource BorderSubtleBrush}"
+                BorderThickness="1"
+                CornerRadius="10"
+                Padding="14"
+                Margin="0,12,0,4">
+          <StackPanel>
+            <Grid Margin="0,0,0,8">
+              <TextBlock Text="{DynamicResource SectionUpdates}"
+                         Foreground="{DynamicResource TextPrimaryBrush}"
+                         FontSize="13.5"
+                         FontWeight="SemiBold" />
+              <TextBlock x:Name="TxtVersionInfo"
+                         Foreground="{DynamicResource TextMutedBrush}"
+                         FontSize="11.5"
+                         VerticalAlignment="Center"
+                         HorizontalAlignment="Right" />
+            </Grid>
+
+            <CheckBox x:Name="ChkAutoUpdate"
+                      Content="{DynamicResource LabelAutoCheckUpdates}"
+                      Foreground="{DynamicResource TextPrimaryBrush}"
+                      Margin="0,0,0,8" />
+
+            <WrapPanel Margin="0,0,0,8">
+              <Button x:Name="BtnCheckUpdate"
+                      Content="{DynamicResource ActionCheckUpdate}"
+                      Style="{StaticResource SecondaryButtonStyle}"
+                      Click="OnCheckUpdateClick"
+                      Margin="0,0,8,4" />
+              <Button x:Name="BtnInstallUpdate"
+                      Content="{DynamicResource ActionInstallUpdate}"
+                      Style="{StaticResource PrimaryButtonStyle}"
+                      Click="OnInstallUpdateClick"
+                      Visibility="Collapsed"
+                      Margin="0,0,8,4" />
+              <Button x:Name="BtnOpenRelease"
+                      Content="{DynamicResource ActionOpenRelease}"
+                      Style="{StaticResource SecondaryButtonStyle}"
+                      Click="OnOpenReleaseClick"
+                      Visibility="Collapsed"
+                      Margin="0,0,0,4" />
+            </WrapPanel>
+
+            <ProgressBar x:Name="UpdateProgress"
+                         Height="6"
+                         Minimum="0"
+                         Maximum="100"
+                         Visibility="Collapsed"
+                         Margin="0,0,0,6" />
+
+            <TextBlock x:Name="TxtUpdateStatus"
+                       Foreground="{DynamicResource TextSecondaryBrush}"
+                       FontSize="11.5"
+                       TextWrapping="Wrap" />
+
+            <TextBlock x:Name="TxtReleaseNotes"
+                       Foreground="{DynamicResource TextMutedBrush}"
+                       FontSize="11"
+                       TextWrapping="Wrap"
+                       Visibility="Collapsed"
+                       Margin="0,6,0,0" />
+          </StackPanel>
+        </Border>
       </StackPanel>
     </ScrollViewer>
 

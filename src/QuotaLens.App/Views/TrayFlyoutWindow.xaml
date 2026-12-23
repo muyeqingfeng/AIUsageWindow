@@ -48,11 +48,20 @@
                 Style="{StaticResource IconButtonStyle}"
                 Command="{Binding RefreshCommand}"
                 Margin="0,0,2,0" />
-        <Button Grid.Column="2"
-                Content="⚙"
-                ToolTip="{DynamicResource ActionSettings}"
-                Style="{StaticResource IconButtonStyle}"
-                Command="{Binding OpenSettingsCommand}" />
+        <Grid Grid.Column="2">
+          <Button Content="⚙"
+                  ToolTip="{DynamicResource ActionSettings}"
+                  Style="{StaticResource IconButtonStyle}"
+                  Command="{Binding OpenSettingsCommand}" />
+          <Ellipse Width="6"
+                   Height="6"
+                   Fill="{DynamicResource AccentBrush}"
+                   HorizontalAlignment="Right"
+                   VerticalAlignment="Top"
+                   Margin="0,3,3,0"
+                   IsHitTestVisible="False"
+                   Visibility="{Binding HasUpdate, Converter={StaticResource BoolToVis}}" />
+        </Grid>
       </Grid>
 
       <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="400">

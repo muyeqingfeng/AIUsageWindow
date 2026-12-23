@@ -31,6 +31,12 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty]
     private string _compactStripText = "AI --";
 
+    [ObservableProperty]
+    private bool _hasUpdate;
+
+    [ObservableProperty]
+    private string? _availableUpdateTag;
+
     /// <summary>
     /// 供所有桌面形态复用的服务商卡片集合。
     /// </summary>
@@ -151,6 +157,21 @@ public sealed partial class MainViewModel : ObservableObject
             });
 
         return (criticalSnap?.Rem, $"QuotaLens: {string.Join(" | ", lines)}");
+    }
+
+    /// <summary>
+    /// 更新界面与角标的可用新版本提醒状态。
+    /// </summary>
+    /// <remarks>
+    /// Parameters
+    /// ----------
+    /// tagName : string?
+    ///     发现的新版本标签；传入 null 表示无更新。
+    /// </remarks>
+    public void SetAvailableUpdate(string? tagName)
+    {
+        AvailableUpdateTag = tagName;
+        HasUpdate = !string.IsNullOrWhiteSpace(tagName);
     }
 
     /// <summary>

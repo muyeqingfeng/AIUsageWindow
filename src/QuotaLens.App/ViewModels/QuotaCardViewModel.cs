@@ -127,8 +127,11 @@ public sealed class QuotaMeterItemViewModel
         RemainingPercent = meter.RemainingPercent ?? 0.0;
         HasPercent = meter.UsedPercent is not null && !meter.IsUnlimited;
 
-        ElapsedPercent = QuotaPaceCalculator.CalculateElapsedPercent(meter, nowUtc) ?? 0.0;
-        HasTimeMarker = QuotaPaceCalculator.CalculateElapsedPercent(meter, nowUtc) is not null;
+        var elapsed = QuotaPaceCalculator.CalculateElapsedPercent(meter, nowUtc);
+        ElapsedPercent = elapsed ?? 0.0;
+        HasTimeMarker = elapsed is not null;
+        // 刻度线与进度条统一使用“剩余”视角，避免文字与视觉长度反向
+        RemainingTimePercent = elapsed is { } e ? Math.Clamp(100.0 - e, 0.0, 100.0) : 0.0;
 
         var pace = QuotaPaceCalculator.EvaluatePace(meter, nowUtc);
         PaceText = pace switch
@@ -197,6 +200,8 @@ public sealed class QuotaMeterItemViewModel
     public bool HasPercent { get; }
 
     public double ElapsedPercent { get; }
+
+    public double RemainingTimePercent { get; }
 
     public bool HasTimeMarker { get; }
 

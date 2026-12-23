@@ -94,4 +94,22 @@
   <sys:String x:Key="AlertLowTitle">Low AI Quota</sys:String>
   <sys:String x:Key="AlertIdleTitle">Quota Resetting Soon</sys:String>
   <sys:String x:Key="AlertAuthTitle">Credentials Expired</sys:String>
+
+  <sys:String x:Key="SectionUpdates">Software Updates</sys:String>
+  <sys:String x:Key="LabelCurrentVersion">Current version</sys:String>
+  <sys:String x:Key="PkgPortable">Portable single-file</sys:String>
+  <sys:String x:Key="PkgFdd">Framework-dependent</sys:String>
+  <sys:String x:Key="LabelAutoCheckUpdates">Silently check GitHub Releases for updates</sys:String>
+  <sys:String x:Key="ActionCheckUpdate">Check for Updates</sys:String>
+  <sys:String x:Key="ActionInstallUpdate">Download &amp; Update</sys:String>
+  <sys:String x:Key="ActionOpenRelease">Open Release Page</sys:String>
+  <sys:String x:Key="UpdateChecking">Checking for updates…</sys:String>
+  <sys:String x:Key="UpdateUpToDate">You are up to date</sys:String>
+  <sys:String x:Key="UpdateAvailableFmt">New version {0} available</sys:String>
+  <sys:String x:Key="UpdateMenuFmt">Update available: {0}</sys:String>
+  <sys:String x:Key="UpdateDownloading">Downloading &amp; verifying SHA-256…</sys:String>
+  <sys:String x:Key="UpdateApplying">Verified. Restarting to apply update…</sys:String>
+  <sys:String x:Key="UpdateReadOnlyHint">Install directory is read-only. Please download manually from the Release page.</sys:String>
+  <sys:String x:Key="UpdateNoAssetHint">No matching package asset found. Please download manually from the Release page.</sys:String>
+  <sys:String x:Key="UpdateFailedFmt">Update failed: {0}</sys:String>
 </ResourceDictionary>

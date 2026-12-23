@@ -24,6 +24,7 @@ public sealed class TrayIconHost : IAlertNotifier, IDisposable
     private readonly Action _onOpenSettings;
     private readonly Action<AppLanguage> _onSwitchLanguage;
     private readonly Action _onExit;
+    private readonly Func<string?> _getAvailableUpdateTag;
 
     private Icon? _currentIcon;
     private int _lastRenderedPercent = int.MinValue;
@@ -59,7 +60,8 @@ public sealed class TrayIconHost : IAlertNotifier, IDisposable
         Action onRefresh,
         Action onOpenSettings,
         Action<AppLanguage> onSwitchLanguage,
-        Action onExit)
+        Action onExit,
+        Func<string?>? getAvailableUpdateTag = null)
     {
         _loc = loc;
         _getModes = getModes;
@@ -69,6 +71,7 @@ public sealed class TrayIconHost : IAlertNotifier, IDisposable
         _onOpenSettings = onOpenSettings;
         _onSwitchLanguage = onSwitchLanguage;
         _onExit = onExit;
+        _getAvailableUpdateTag = getAvailableUpdateTag ?? (() => null);
 
         _menu = new ContextMenuStrip();
         _notifyIcon = new NotifyIcon
@@ -163,6 +166,18 @@ public sealed class TrayIconHost : IAlertNotifier, IDisposable
         var settingsItem = new ToolStripMenuItem(_loc.GetString("ActionSettings"));
         settingsItem.Click += (_, _) => _onOpenSettings();
         _menu.Items.Add(settingsItem);
+
+        var updateTag = _getAvailableUpdateTag();
+        if (!string.IsNullOrWhiteSpace(updateTag))
+        {
+            var updateText = string.Format(
+                System.Globalization.CultureInfo.CurrentCulture,
+                _loc.GetString("UpdateMenuFmt"),
+                updateTag);
+            var updateItem = new ToolStripMenuItem(updateText);
+            updateItem.Click += (_, _) => _onOpenSettings();
+            _menu.Items.Add(updateItem);
+        }
 
         _menu.Items.Add(new ToolStripSeparator());
 
