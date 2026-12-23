@@ -167,13 +167,27 @@
                                    VerticalAlignment="Center" />
                       </Grid>
 
-                      <!-- 进度条与时间刻度线（统一按剩余比例显示，与右侧“XX% 剩余”直观一致） -->
+                      <!-- 进度条（方案 B：剩余额度实色 + 半透明红缺口 / 柔和亮段余量） -->
                       <Grid x:Name="BarTrack"
-                            Height="6"
+                            Height="7"
+                            ToolTip="{Binding BarTooltip}"
                             Visibility="{Binding HasPercent, Converter={StaticResource BoolToVis}}">
-                        <Border Background="{DynamicResource TrackBrush}" CornerRadius="3" />
+                        <Border Background="{DynamicResource TrackBrush}" CornerRadius="3.5" />
+                        <!-- 缺口层：额度低于剩余时间时在右侧露出一截半透明红色 -->
+                        <Border Background="{DynamicResource GapOverlayBrush}"
+                                CornerRadius="3.5"
+                                HorizontalAlignment="Left"
+                                Visibility="{Binding HasGapOverlay, Converter={StaticResource BoolToVis}}">
+                          <Border.Width>
+                            <MultiBinding Converter="{StaticResource PctWidth}">
+                              <Binding ElementName="BarTrack" Path="ActualWidth" />
+                              <Binding Path="GapEndPercent" />
+                            </MultiBinding>
+                          </Border.Width>
+                        </Border>
+                        <!-- 实际剩余额度实色条 -->
                         <Border Background="{Binding BarBrush}"
-                                CornerRadius="3"
+                                CornerRadius="3.5"
                                 HorizontalAlignment="Left">
                           <Border.Width>
                             <MultiBinding Converter="{StaticResource PctWidth}">
@@ -182,20 +196,24 @@
                             </MultiBinding>
                           </Border.Width>
                         </Border>
-                        <!-- 窗口剩余时间参考刻度线：彩色条高于刻度线即表示额度富余 -->
-                        <Rectangle Width="2"
-                                   Height="10"
-                                   VerticalAlignment="Center"
-                                   HorizontalAlignment="Left"
-                                   Fill="{DynamicResource TimeMarkerBrush}"
-                                   Visibility="{Binding HasTimeMarker, Converter={StaticResource BoolToVis}}">
-                          <Rectangle.Margin>
+                        <!-- 余量高亮尾段：额度高于剩余时间时在超出区间叠加柔和亮段 -->
+                        <Border Background="{DynamicResource SurplusOverlayBrush}"
+                                CornerRadius="0,3.5,3.5,0"
+                                HorizontalAlignment="Left"
+                                Visibility="{Binding HasSurplusOverlay, Converter={StaticResource BoolToVis}}">
+                          <Border.Width>
+                            <MultiBinding Converter="{StaticResource PctWidth}">
+                              <Binding ElementName="BarTrack" Path="ActualWidth" />
+                              <Binding Path="SurplusWidthPercent" />
+                            </MultiBinding>
+                          </Border.Width>
+                          <Border.Margin>
                             <MultiBinding Converter="{StaticResource PctMargin}">
                               <Binding ElementName="BarTrack" Path="ActualWidth" />
-                              <Binding Path="RemainingTimePercent" />
+                              <Binding Path="SurplusStartPercent" />
                             </MultiBinding>
-                          </Rectangle.Margin>
-                        </Rectangle>
+                          </Border.Margin>
+                        </Border>
                       </Grid>
 
                       <Grid Margin="0,3,0,0"

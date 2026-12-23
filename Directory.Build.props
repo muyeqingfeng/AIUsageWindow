@@ -8,7 +8,7 @@
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
     <Company>QuotaLens</Company>
     <Product>QuotaLens</Product>
-    <Version>0.1.3</Version>
+    <Version>0.1.4</Version>
     <Authors>QuotaLens Contributors</Authors>
     <RepositoryType>git</RepositoryType>
   </PropertyGroup>

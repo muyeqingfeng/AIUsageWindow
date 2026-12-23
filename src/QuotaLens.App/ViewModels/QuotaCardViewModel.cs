@@ -82,7 +82,7 @@ public sealed class PercentToMarginConverter : System.Windows.Data.IMultiValueCo
         }
 
         var pct = values[1] is double d ? d : 0.0;
-        var left = Math.Clamp(width * Math.Clamp(pct, 0.0, 100.0) / 100.0 - 1.0, 0.0, Math.Max(0.0, width - 2.0));
+        var left = Math.Clamp(width * Math.Clamp(pct, 0.0, 100.0) / 100.0, 0.0, width);
         return new System.Windows.Thickness(left, 0, 0, 0);
     }
 
@@ -130,8 +130,14 @@ public sealed class QuotaMeterItemViewModel
         var elapsed = QuotaPaceCalculator.CalculateElapsedPercent(meter, nowUtc);
         ElapsedPercent = elapsed ?? 0.0;
         HasTimeMarker = elapsed is not null;
-        // 刻度线与进度条统一使用“剩余”视角，避免文字与视觉长度反向
+        // 统一按“剩余”视角映射缺口与余量透明分段，无需竖线即可直观读懂
         RemainingTimePercent = elapsed is { } e ? Math.Clamp(100.0 - e, 0.0, 100.0) : 0.0;
+        HasGapOverlay = HasTimeMarker && RemainingTimePercent > RemainingPercent + 0.5;
+        GapEndPercent = HasGapOverlay ? RemainingTimePercent : 0.0;
+        HasSurplusOverlay = HasTimeMarker && RemainingPercent > RemainingTimePercent + 0.5;
+        SurplusStartPercent = HasSurplusOverlay ? RemainingTimePercent : 0.0;
+        SurplusWidthPercent = HasSurplusOverlay ? Math.Max(0.0, RemainingPercent - RemainingTimePercent) : 0.0;
+        BarTooltip = BuildBarTooltip(HasTimeMarker, RemainingPercent, RemainingTimePercent, loc.IsChinese);
 
         var pace = QuotaPaceCalculator.EvaluatePace(meter, nowUtc);
         PaceText = pace switch
@@ -205,6 +211,18 @@ public sealed class QuotaMeterItemViewModel
 
     public bool HasTimeMarker { get; }
 
+    public bool HasGapOverlay { get; }
+
+    public double GapEndPercent { get; }
+
+    public bool HasSurplusOverlay { get; }
+
+    public double SurplusStartPercent { get; }
+
+    public double SurplusWidthPercent { get; }
+
+    public string? BarTooltip { get; }
+
     public string ValueText { get; }
 
     public string PaceText { get; }
@@ -220,6 +238,33 @@ public sealed class QuotaMeterItemViewModel
     public Brush BarBrush { get; }
 
     public Brush PaceBgBrush { get; }
+
+    private static string? BuildBarTooltip(bool hasTime, double remainingQuota, double remainingTime, bool isChinese)
+    {
+        if (!hasTime)
+        {
+            return null;
+        }
+
+        var diff = Math.Round(remainingQuota - remainingTime);
+        if (diff > 0)
+        {
+            return isChinese
+                ? $"剩余额度 {remainingQuota:0}% · 剩余时间 {remainingTime:0}%（高于基准 {diff:0}%，柔和亮段为安全余量）"
+                : $"Quota left {remainingQuota:0}% · Time left {remainingTime:0}% ({diff:0}% ahead, soft highlight shows surplus)";
+        }
+
+        if (diff < 0)
+        {
+            return isChinese
+                ? $"剩余额度 {remainingQuota:0}% · 剩余时间 {remainingTime:0}%（低于基准 {Math.Abs(diff):0}%，半透明红段为缺口）"
+                : $"Quota left {remainingQuota:0}% · Time left {remainingTime:0}% ({Math.Abs(diff):0}% behind, translucent red shows deficit)";
+        }
+
+        return isChinese
+            ? $"剩余额度 {remainingQuota:0}% · 剩余时间 {remainingTime:0}%（与匀速节奏基本一致）"
+            : $"Quota left {remainingQuota:0}% · Time left {remainingTime:0}% (right on even pace)";
+    }
 
     private static string LocalizeLabel(string raw, bool isChinese)
     {

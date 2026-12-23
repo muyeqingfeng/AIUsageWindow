@@ -11,6 +11,8 @@
   <SolidColorBrush x:Key="TextSecondaryBrush" Color="#FFB0BAC9" />
   <SolidColorBrush x:Key="TextMutedBrush" Color="#FF7C8798" />
   <SolidColorBrush x:Key="TimeMarkerBrush" Color="#E6FFFFFF" />
+  <SolidColorBrush x:Key="GapOverlayBrush" Color="#66EF4444" />
+  <SolidColorBrush x:Key="SurplusOverlayBrush" Color="#52FFFFFF" />
   <SolidColorBrush x:Key="AccentBrush" Color="#FF38BDF8" />
   <SolidColorBrush x:Key="ControlBgBrush" Color="#FF1E2635" />
   <SolidColorBrush x:Key="ControlBorderBrush" Color="#33FFFFFF" />
