@@ -29,6 +29,7 @@ internal static class NativeMethods
     public const int WM_WINDOWPOSCHANGING = 0x0046;
     public const int GWL_HWNDPARENT = -8;
     public const uint SWP_NOOWNERZORDER = 0x0200;
+    public const uint GW_HWNDPREV = 3;
 
     public const int DWMWA_USE_IMMERSIVE_DARK_MODE = 20;
     public const int DWMWA_WINDOW_CORNER_PREFERENCE = 33;
@@ -116,6 +117,9 @@ internal static class NativeMethods
 
     [DllImport("user32.dll")]
     public static extern IntPtr GetDesktopWindow();
+
+    [DllImport("user32.dll")]
+    public static extern IntPtr GetWindow(IntPtr hWnd, uint uCmd);
 
     [DllImport("user32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]

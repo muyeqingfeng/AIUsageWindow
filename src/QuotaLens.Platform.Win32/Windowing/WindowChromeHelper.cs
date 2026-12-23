@@ -264,6 +264,52 @@ public static class WindowChromeHelper
     }
 
     /// <summary>
+    /// 若目标窗口被指定参考窗口（如任务栏）压住，则无闪烁重新置顶，避免被遮挡。
+    /// </summary>
+    /// <remarks>
+    /// Parameters
+    /// ----------
+    /// window : Window
+    ///     目标置顶工具窗口。
+    /// referenceHwnd : IntPtr
+    ///     必须保持在其上方的参考窗口句柄（如 Shell_TrayWnd）。
+    /// </remarks>
+    public static void EnsureAboveWindow(Window window, IntPtr referenceHwnd)
+    {
+        var hwnd = new WindowInteropHelper(window).Handle;
+        if (hwnd == IntPtr.Zero || referenceHwnd == IntPtr.Zero)
+        {
+            return;
+        }
+
+        // 向上遍历有限步 Z 序：若在上方遇到参考窗口，说明已被其盖住
+        var covered = false;
+        var cursor = NativeMethods.GetWindow(hwnd, NativeMethods.GW_HWNDPREV);
+        for (var i = 0; i < 64 && cursor != IntPtr.Zero; i++)
+        {
+            if (cursor == referenceHwnd)
+            {
+                covered = true;
+                break;
+            }
+
+            cursor = NativeMethods.GetWindow(cursor, NativeMethods.GW_HWNDPREV);
+        }
+
+        if (covered)
+        {
+            _ = NativeMethods.SetWindowPos(
+                hwnd,
+                NativeMethods.HWND_TOPMOST,
+                0,
+                0,
+                0,
+                0,
+                NativeMethods.SWP_NOMOVE | NativeMethods.SWP_NOSIZE | NativeMethods.SWP_NOACTIVATE);
+        }
+    }
+
+    /// <summary>
     /// 查找当前鼠标或主任务栏的物理像素布局，兼容 Win10/11。
     /// </summary>
     /// <remarks>

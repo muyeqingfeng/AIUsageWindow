@@ -57,7 +57,7 @@ public sealed partial class TaskbarOverlayWindow : Window, IDisposable
         _onOffsetChanged = onOffsetChanged;
         _taskbarCreatedMsg = TaskbarAndScreenService.GetTaskbarCreatedMessageId();
 
-        _trackTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(2000) };
+        _trackTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
         _trackTimer.Tick += (_, _) => RepositionOnTaskbar(force: false);
 
         SourceInitialized += OnSourceInitialized;
@@ -213,10 +213,11 @@ public sealed partial class TaskbarOverlayWindow : Window, IDisposable
         var x = Math.Clamp(baseX + _offsetPx, minX, maxX);
         var y = layout.Top + ((layout.Bottom - layout.Top) - barHeight) / 2;
 
-        // 坐标未发生变化时跳过 SetWindowPos，避免周期性闪烁与 Z 序争抢
+        // 坐标未变时仅校验 Z 序是否被任务栏盖住，零闪烁保活置顶
         var nextBounds = (x, y, barWidth, barHeight);
         if (!force && IsVisible && nextBounds == _lastBounds)
         {
+            WindowChromeHelper.EnsureAboveWindow(this, layout.TaskbarHandle);
             return;
         }
 
@@ -227,6 +228,23 @@ public sealed partial class TaskbarOverlayWindow : Window, IDisposable
         }
 
         WindowChromeHelper.SetPhysicalBounds(this, x, y, barWidth, barHeight, show: true);
+    }
+
+    /// <summary>
+    /// 立即确保任务栏嵌入条保持在 Shell_TrayWnd 上方（供弹出或关闭面板后调用）。
+    /// </summary>
+    public void EnsureAboveTaskbar()
+    {
+        if (!_enabled || _fullscreenSuppressed || !IsVisible)
+        {
+            return;
+        }
+
+        var layout = TaskbarAndScreenService.QueryPrimaryTaskbar();
+        if (layout is not null)
+        {
+            WindowChromeHelper.EnsureAboveWindow(this, layout.TaskbarHandle);
+        }
     }
 
     private void OnStripMouseDown(object sender, MouseButtonEventArgs e)
@@ -275,6 +293,7 @@ public sealed partial class TaskbarOverlayWindow : Window, IDisposable
 
         var anchorPoint = PointToScreen(new Point(ActualWidth / 2.0, 0));
         _onClicked(anchorPoint);
+        _ = Dispatcher.BeginInvoke(EnsureAboveTaskbar, DispatcherPriority.Background);
     }
 
     private void OnRefreshClick(object sender, RoutedEventArgs e) => _viewModel.RefreshCommand.Execute(null);

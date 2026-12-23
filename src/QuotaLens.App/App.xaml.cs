@@ -217,7 +217,11 @@ public partial class App : Application
 
     private TaskbarOverlayWindow EnsureTaskbarWindow() => _taskbarWindow ??= new TaskbarOverlayWindow(
         _mainViewModel,
-        onClicked: anchor => EnsureFlyoutWindow().ToggleAt(anchor),
+        onClicked: anchor =>
+        {
+            EnsureFlyoutWindow().ToggleAt(anchor);
+            _taskbarWindow?.EnsureAboveTaskbar();
+        },
         onEnsureTray: EnsureTrayEnabled,
         onExit: ExitApplication,
         onStyleChanged: style =>
