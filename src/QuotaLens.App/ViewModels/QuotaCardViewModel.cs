@@ -113,10 +113,16 @@ public sealed class QuotaMeterItemViewModel
     /// nowUtc : DateTimeOffset
     ///     当前 UTC 时间。
     /// </remarks>
-    public QuotaMeterItemViewModel(QuotaMeter meter, LocalizationService loc, DateTimeOffset nowUtc)
+    public QuotaMeterItemViewModel(
+        QuotaMeter meter,
+        LocalizationService loc,
+        DateTimeOffset nowUtc,
+        string? groupHeader = null)
     {
         Label = LocalizeLabel(meter.Label, loc.IsChinese);
         GroupTag = meter.GroupName;
+        GroupHeader = groupHeader;
+        ShowGroupHeader = !string.IsNullOrWhiteSpace(groupHeader);
         UsedPercent = meter.UsedPercent ?? 0.0;
         RemainingPercent = meter.RemainingPercent ?? 0.0;
         HasPercent = meter.UsedPercent is not null && !meter.IsUnlimited;
@@ -179,6 +185,10 @@ public sealed class QuotaMeterItemViewModel
     public string Label { get; }
 
     public string? GroupTag { get; }
+
+    public string? GroupHeader { get; }
+
+    public bool ShowGroupHeader { get; }
 
     public double UsedPercent { get; }
 
@@ -290,8 +300,29 @@ public sealed class QuotaCardViewModel
             ? $"{ShortName(snapshot.DisplayName)} {rem:0}%"
             : $"{ShortName(snapshot.DisplayName)} --";
 
-        Meters = new ObservableCollection<QuotaMeterItemViewModel>(
-            snapshot.Meters.Select(m => new QuotaMeterItemViewModel(m, loc, nowUtc)));
+        var distinctGroups = snapshot.Meters
+            .Select(m => m.GroupName)
+            .Where(g => !string.IsNullOrWhiteSpace(g))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Count();
+        var showGroupHeaders = distinctGroups >= 2;
+        var lastGroup = string.Empty;
+        var meterItems = new List<QuotaMeterItemViewModel>(snapshot.Meters.Count);
+        foreach (var meter in snapshot.Meters)
+        {
+            string? header = null;
+            if (showGroupHeaders
+                && !string.IsNullOrWhiteSpace(meter.GroupName)
+                && !string.Equals(meter.GroupName, lastGroup, StringComparison.OrdinalIgnoreCase))
+            {
+                header = meter.GroupName;
+                lastGroup = meter.GroupName;
+            }
+
+            meterItems.Add(new QuotaMeterItemViewModel(meter, loc, nowUtc, header));
+        }
+
+        Meters = new ObservableCollection<QuotaMeterItemViewModel>(meterItems);
     }
 
     public string ProviderId { get; }

@@ -28,7 +28,7 @@
   <sys:String x:Key="LabelEtaEmpty">ETA empty</sys:String>
   <sys:String x:Key="LabelLastUpdated">Updated</sys:String>
   <sys:String x:Key="LabelHotkeyHint">Hotkey Ctrl+Alt+Shift+Q toggles visibility / click-through</sys:String>
-  <sys:String x:Key="LabelRecommend">Best pick now</sys:String>
+  <sys:String x:Key="LabelRecommend">★ Best</sys:String>
 
   <sys:String x:Key="PaceComfortable">Headroom</sys:String>
   <sys:String x:Key="PaceOnPace">On pace</sys:String>

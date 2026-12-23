@@ -104,6 +104,12 @@ public static class GeminiQuotaParser
                 }
             }
 
+            // 按桶 ID 去重，防止上游重复下发同一配额项
+            meters = meters
+                .GroupBy(m => m.Id, StringComparer.OrdinalIgnoreCase)
+                .Select(g => g.First())
+                .ToList();
+
             if (meters.Count == 0)
             {
                 return BuildErrorSnapshot(
@@ -252,9 +258,10 @@ public static class GeminiQuotaParser
 
     private static QuotaMeter[] SortMeters(List<QuotaMeter> meters)
     {
-        // 短窗口优先展示，方便用户先看到即时可用余量
+        // 先按模型分组聚拢，再按短窗口优先排序，避免多组窗口交错混淆
         return meters
-            .OrderBy(m => m.WindowDuration ?? TimeSpan.MaxValue)
+            .OrderBy(m => m.GroupName ?? string.Empty, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(m => m.WindowDuration ?? TimeSpan.MaxValue)
             .ThenBy(m => m.Label, StringComparer.OrdinalIgnoreCase)
             .ToArray();
     }

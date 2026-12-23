@@ -130,6 +130,53 @@ public sealed class ProvidersAndSchedulerTests
     }
 
     /// <summary>
+    /// 验证 agy 多分组输出先按分组聚拢且自动去重重复桶 ID。
+    /// </summary>
+    [Fact]
+    public void GeminiParser_GroupsMultipleModelGroupsAndDeduplicatesIds()
+    {
+        const string sampleJson = """
+        {
+          "status": "SUCCESS",
+          "command": {
+            "name": "usage",
+            "data": {
+              "groups": [
+                {
+                  "name": "Other Models",
+                  "buckets": [
+                    { "id": "other-w", "window": "weekly", "remaining_fraction": 1.0 },
+                    { "id": "other-5h", "window": "5h", "remaining_fraction": 1.0 }
+                  ]
+                },
+                {
+                  "name": "Gemini Models",
+                  "buckets": [
+                    { "id": "gem-w", "window": "weekly", "remaining_fraction": 0.59, "reset_time": "2026-06-06T00:00:00Z" },
+                    { "id": "gem-5h", "window": "5h", "remaining_fraction": 0.83, "reset_time": "2026-06-01T15:00:00Z" },
+                    { "id": "gem-5h", "window": "5h", "remaining_fraction": 0.83, "reset_time": "2026-06-01T15:00:00Z" }
+                  ]
+                }
+              ]
+            }
+          }
+        }
+        """;
+
+        var snap = GeminiQuotaParser.ParseAgyUsageJson(sampleJson, BaseNow);
+        Assert.Equal(ProviderFetchStatus.Ok, snap.Status);
+        Assert.Equal(4, snap.Meters.Count);
+        Assert.Equal("Gemini Models", snap.Meters[0].GroupName);
+        Assert.Equal("5h", snap.Meters[0].Label);
+        Assert.Equal("Gemini Models", snap.Meters[1].GroupName);
+        Assert.Equal("Weekly", snap.Meters[1].Label);
+        Assert.Equal("Other Models", snap.Meters[2].GroupName);
+        Assert.Equal("5h", snap.Meters[2].Label);
+        Assert.Equal("Other Models", snap.Meters[3].GroupName);
+        Assert.Equal("Weekly", snap.Meters[3].Label);
+    }
+
+    /// <summary>
     /// 验证 Cloud Code retrieveUserQuota 响应解析。
     /// </summary>
     [Fact]

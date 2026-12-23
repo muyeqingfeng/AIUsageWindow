@@ -28,7 +28,7 @@
   <sys:String x:Key="LabelEtaEmpty">预计耗尽</sys:String>
   <sys:String x:Key="LabelLastUpdated">更新于</sys:String>
   <sys:String x:Key="LabelHotkeyHint">热键 Ctrl+Alt+Shift+Q 切换显隐/解除穿透</sys:String>
-  <sys:String x:Key="LabelRecommend">推荐优先使用</sys:String>
+  <sys:String x:Key="LabelRecommend">★ 推荐</sys:String>
 
   <sys:String x:Key="PaceComfortable">富余</sys:String>
   <sys:String x:Key="PaceOnPace">稳健</sys:String>
