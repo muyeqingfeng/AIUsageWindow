@@ -1,4 +1,5 @@
 // QuotaLens 应用入口与生命周期编排器，统一驱动四大桌面形态、调度器、热键与系统事件。
+using System.IO;
 using System.Windows;
 using System.Windows.Threading;
 using Microsoft.Win32;
@@ -53,7 +54,27 @@ public partial class App : Application
     /// </remarks>
     protected override void OnStartup(StartupEventArgs e)
     {
+        RegisterGlobalExceptionHandlers();
         base.OnStartup(e);
+
+        try
+        {
+            InitializeApplication(e);
+        }
+        catch (Exception ex)
+        {
+            LogCrash("OnStartup", ex);
+            MessageBox.Show(
+                $"QuotaLens failed to start:\n{ex.Message}\n\nLog saved to:\n{GetCrashLogPath()}",
+                "QuotaLens Error",
+                MessageBoxButton.OK,
+                MessageBoxImage.Error);
+            Shutdown(-1);
+        }
+    }
+
+    private void InitializeApplication(StartupEventArgs e)
+    {
 
         _singleInstanceMutex = new Mutex(initiallyOwned: true, "QuotaLens.SingleInstance.Mutex", out var isOwner);
         if (!isOwner)
@@ -123,6 +144,61 @@ public partial class App : Application
         if (e.Args.Contains("--settings", StringComparer.OrdinalIgnoreCase))
         {
             OpenSettings();
+        }
+    }
+
+    private void RegisterGlobalExceptionHandlers()
+    {
+        DispatcherUnhandledException += (_, args) =>
+        {
+            LogCrash("DispatcherUnhandledException", args.Exception);
+            MessageBox.Show(
+                $"Unexpected error:\n{args.Exception.Message}\n\nLog saved to:\n{GetCrashLogPath()}",
+                "QuotaLens Error",
+                MessageBoxButton.OK,
+                MessageBoxImage.Error);
+            args.Handled = true;
+            Shutdown(-1);
+        };
+
+        AppDomain.CurrentDomain.UnhandledException += (_, args) =>
+        {
+            if (args.ExceptionObject is Exception ex)
+            {
+                LogCrash("AppDomainUnhandledException", ex);
+            }
+        };
+
+        TaskScheduler.UnobservedTaskException += (_, args) =>
+        {
+            LogCrash("UnobservedTaskException", args.Exception);
+            args.SetObserved();
+        };
+    }
+
+    private static string GetCrashLogPath()
+    {
+        var baseDir = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        return Path.Combine(baseDir, "QuotaLens", "crash.log");
+    }
+
+    private static void LogCrash(string source, Exception ex)
+    {
+        try
+        {
+            var path = GetCrashLogPath();
+            var dir = Path.GetDirectoryName(path);
+            if (!string.IsNullOrEmpty(dir))
+            {
+                Directory.CreateDirectory(dir);
+            }
+
+            var entry = $"[{DateTimeOffset.Now:O}] {source}{Environment.NewLine}{ex}{Environment.NewLine}{Environment.NewLine}";
+            File.AppendAllText(path, entry);
+        }
+        catch
+        {
+            // 日志写入失败不应触发二次崩溃
         }
     }
 

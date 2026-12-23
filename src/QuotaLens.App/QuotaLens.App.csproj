@@ -8,6 +8,8 @@
     <AssemblyName>QuotaLens</AssemblyName>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <!-- 禁用硬件强制堆栈保护兼容未打补丁的早期 Win10 21H2 -->
+    <CETCompat>false</CETCompat>
     <StartupObject>QuotaLens.App.App</StartupObject>
   </PropertyGroup>
   <ItemGroup>
