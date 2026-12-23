@@ -1,0 +1,15 @@
+<Project>
+  <PropertyGroup>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Deterministic>true</Deterministic>
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <Company>QuotaLens</Company>
+    <Product>QuotaLens</Product>
+    <Version>0.1.0</Version>
+    <Authors>QuotaLens Contributors</Authors>
+    <RepositoryType>git</RepositoryType>
+  </PropertyGroup>
+</Project>

@@ -1,0 +1,28 @@
+<Window x:Class="QuotaLens.App.Views.TaskbarOverlayWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="QuotaLens Taskbar"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        ShowInTaskbar="False"
+        Topmost="True"
+        ResizeMode="NoResize"
+        Cursor="Hand"
+        MouseLeftButtonUp="OnStripClick">
+  <Border Background="{DynamicResource SurfaceWindowBrush}"
+          BorderBrush="{DynamicResource BorderSubtleBrush}"
+          BorderThickness="1"
+          CornerRadius="7"
+          Padding="10,0">
+    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Center">
+      <Ellipse Width="7" Height="7" Fill="{DynamicResource AccentBrush}" Margin="0,0,7,0" VerticalAlignment="Center" />
+      <TextBlock x:Name="SummaryText"
+                 Text="{Binding CompactStripText}"
+                 Foreground="{DynamicResource TextPrimaryBrush}"
+                 FontSize="11.5"
+                 FontWeight="SemiBold"
+                 VerticalAlignment="Center" />
+    </StackPanel>
+  </Border>
+</Window>

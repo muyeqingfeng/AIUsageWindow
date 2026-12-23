@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <RootNamespace>QuotaLens.App</RootNamespace>
+    <AssemblyName>QuotaLens</AssemblyName>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <StartupObject>QuotaLens.App.App</StartupObject>
+  </PropertyGroup>
+  <ItemGroup>
+    <Using Remove="System.Drawing" />
+    <Using Remove="System.Windows.Forms" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\QuotaLens.Core\QuotaLens.Core.csproj" />
+    <ProjectReference Include="..\QuotaLens.Providers\QuotaLens.Providers.csproj" />
+    <ProjectReference Include="..\QuotaLens.Platform.Win32\QuotaLens.Platform.Win32.csproj" />
+  </ItemGroup>
+</Project>

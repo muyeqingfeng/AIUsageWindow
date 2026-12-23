@@ -1,0 +1,95 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=System.Runtime">
+  <sys:String x:Key="AppName">QuotaLens</sys:String>
+  <sys:String x:Key="AppTagline">AI Quota Window</sys:String>
+  <sys:String x:Key="ActionRefresh">Refresh</sys:String>
+  <sys:String x:Key="ActionSettings">Settings</sys:String>
+  <sys:String x:Key="ActionExit">Exit</sys:String>
+  <sys:String x:Key="ActionClose">Close</sys:String>
+  <sys:String x:Key="ActionSave">Save</sys:String>
+  <sys:String x:Key="ActionOpenPanel">Open Panel</sys:String>
+  <sys:String x:Key="ActionClickThrough">Click-Through</sys:String>
+  <sys:String x:Key="ActionAlwaysOnTop">Always on Top</sys:String>
+  <sys:String x:Key="ActionHideFloating">Hide Floating</sys:String>
+
+  <sys:String x:Key="ModeTray">System Tray</sys:String>
+  <sys:String x:Key="ModeFloating">Floating Widget</sys:String>
+  <sys:String x:Key="ModeEdgeDock">Edge Dock</sys:String>
+  <sys:String x:Key="ModeTaskbar">Taskbar Overlay</sys:String>
+
+  <sys:String x:Key="EmptyProvidersTitle">No quota data yet</sys:String>
+  <sys:String x:Key="EmptyProvidersHint">Check local CLI logins or enable demo providers in Settings to preview all layouts.</sys:String>
+  <sys:String x:Key="DemoBadge">DEMO</sys:String>
+  <sys:String x:Key="Unlimited">Unlimited</sys:String>
+  <sys:String x:Key="LabelRemaining">Left</sys:String>
+  <sys:String x:Key="LabelUsed">Used</sys:String>
+  <sys:String x:Key="LabelResetIn">Reset</sys:String>
+  <sys:String x:Key="LabelEtaEmpty">ETA empty</sys:String>
+  <sys:String x:Key="LabelLastUpdated">Updated</sys:String>
+  <sys:String x:Key="LabelHotkeyHint">Hotkey Ctrl+Alt+Shift+Q toggles visibility / click-through</sys:String>
+  <sys:String x:Key="LabelRecommend">Best pick now</sys:String>
+
+  <sys:String x:Key="PaceComfortable">Headroom</sys:String>
+  <sys:String x:Key="PaceOnPace">On pace</sys:String>
+  <sys:String x:Key="PaceFast">Fast</sys:String>
+  <sys:String x:Key="PaceExhausted">Exhausted</sys:String>
+  <sys:String x:Key="PaceUnknown">Balance</sys:String>
+
+  <sys:String x:Key="StatusPending">Checking…</sys:String>
+  <sys:String x:Key="StatusOk">Healthy</sys:String>
+  <sys:String x:Key="StatusMissingCredentials">No login found</sys:String>
+  <sys:String x:Key="StatusUnauthorized">Session expired</sys:String>
+  <sys:String x:Key="StatusRateLimited">Rate limited</sys:String>
+  <sys:String x:Key="StatusNetworkError">Network error</sys:String>
+  <sys:String x:Key="StatusParseError">Parse error</sys:String>
+  <sys:String x:Key="StatusUnavailable">Unavailable</sys:String>
+
+  <sys:String x:Key="SettingsTitle">QuotaLens Settings</sys:String>
+  <sys:String x:Key="SectionModes">Display Modes (combinable)</sys:String>
+  <sys:String x:Key="SectionAppearance">Appearance &amp; Language</sys:String>
+  <sys:String x:Key="SectionFloating">Floating Widget &amp; Dock</sys:String>
+  <sys:String x:Key="SectionBehavior">Polling, Alerts &amp; Startup</sys:String>
+  <sys:String x:Key="SectionProviders">Providers &amp; Credentials (DPAPI)</sys:String>
+
+  <sys:String x:Key="LabelLanguage">Language</sys:String>
+  <sys:String x:Key="LangAuto">System Default</sys:String>
+  <sys:String x:Key="LangZhCn">简体中文</sys:String>
+  <sys:String x:Key="LangEnUs">English</sys:String>
+
+  <sys:String x:Key="LabelTheme">Theme</sys:String>
+  <sys:String x:Key="ThemeSystem">System Default</sys:String>
+  <sys:String x:Key="ThemeDark">Dark</sys:String>
+  <sys:String x:Key="ThemeLight">Light</sys:String>
+
+  <sys:String x:Key="LabelOpacity">Floating Opacity</sys:String>
+  <sys:String x:Key="LabelDockEdge">Dock Edge</sys:String>
+  <sys:String x:Key="DockLeft">Left Edge</sys:String>
+  <sys:String x:Key="DockRight">Right Edge</sys:String>
+  <sys:String x:Key="DockTop">Top Edge</sys:String>
+  <sys:String x:Key="LabelDockAutoHide">Auto-collapse into thin handle</sys:String>
+  <sys:String x:Key="LabelDockReserve">Reserve work area via AppBar</sys:String>
+  <sys:String x:Key="LabelTaskbarCompact">Compact taskbar strip</sys:String>
+  <sys:String x:Key="LabelHideFullscreen">Auto-hide in fullscreen apps</sys:String>
+
+  <sys:String x:Key="LabelPollInterval">Poll interval (seconds)</sys:String>
+  <sys:String x:Key="LabelLaunchStartup">Launch on Windows sign-in</sys:String>
+  <sys:String x:Key="LabelNotifications">Low-quota &amp; idle-reset alerts</sys:String>
+  <sys:String x:Key="LabelLowThreshold">Low quota threshold (%)</sys:String>
+  <sys:String x:Key="LabelIdleHours">Idle reset reminder window (hours)</sys:String>
+  <sys:String x:Key="LabelEnableDemo">Enable demo providers (Claude / DeepSeek / GLM)</sys:String>
+
+  <sys:String x:Key="LabelEnableChatGpt">Enable ChatGPT / Codex</sys:String>
+  <sys:String x:Key="LabelEnableGemini">Enable Gemini / Antigravity</sys:String>
+  <sys:String x:Key="LabelGeminiSource">Gemini source channel</sys:String>
+  <sys:String x:Key="GeminiAuto">Auto (prefer agy CLI)</sys:String>
+  <sys:String x:Key="GeminiAgy">Antigravity CLI only</sys:String>
+  <sys:String x:Key="GeminiOAuth">Gemini CLI OAuth only</sys:String>
+  <sys:String x:Key="LabelChatGptTokenOverride">ChatGPT Token override (blank = auto ~/.codex/auth.json)</sys:String>
+  <sys:String x:Key="LabelChatGptAccountOverride">ChatGPT Account ID (optional)</sys:String>
+  <sys:String x:Key="LabelSavedTip">Saved and applied</sys:String>
+  <sys:String x:Key="AlreadyRunningTip">QuotaLens is already running in the system tray.</sys:String>
+  <sys:String x:Key="AlertLowTitle">Low AI Quota</sys:String>
+  <sys:String x:Key="AlertIdleTitle">Quota Resetting Soon</sys:String>
+  <sys:String x:Key="AlertAuthTitle">Credentials Expired</sys:String>
+</ResourceDictionary>

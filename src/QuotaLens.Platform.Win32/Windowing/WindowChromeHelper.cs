@@ -1,0 +1,192 @@
+// 窗口视觉与扩展样式辅助工具，提供 Win11 圆角/暗色标题栏渐进增强与鼠标穿透控制。
+using System.Windows;
+using System.Windows.Interop;
+using QuotaLens.Platform.Win32.Interop;
+
+namespace QuotaLens.Platform.Win32.Windowing;
+
+/// <summary>
+/// 封装 DWM 属性与 Win32 扩展窗口样式操作。
+/// </summary>
+public static class WindowChromeHelper
+{
+    /// <summary>
+    /// 按当前系统版本为窗口启用圆角与暗色/浅色沉浸标题栏（Win10 自动降级）。
+    /// </summary>
+    /// <remarks>
+    /// Parameters
+    /// ----------
+    /// window : Window
+    ///     目标 WPF 窗口。
+    /// isDark : bool
+    ///     是否启用暗色标题栏。
+    /// enableRoundedCorners : bool
+    ///     是否请求 Win11 原生圆角。
+    /// </remarks>
+    public static void ApplyDwmPreferences(Window window, bool isDark, bool enableRoundedCorners = true)
+    {
+        var hwnd = new WindowInteropHelper(window).Handle;
+        if (hwnd == IntPtr.Zero)
+        {
+            return;
+        }
+
+        var build = Environment.OSVersion.Version.Build;
+        if (build >= 19041)
+        {
+            var darkVal = isDark ? 1 : 0;
+            _ = NativeMethods.DwmSetWindowAttribute(
+                hwnd,
+                NativeMethods.DWMWA_USE_IMMERSIVE_DARK_MODE,
+                ref darkVal,
+                sizeof(int));
+        }
+
+        // 圆角偏好属性仅在 Windows 11 (Build 22000+) 有效
+        if (enableRoundedCorners && build >= 22000)
+        {
+            var corner = NativeMethods.DWMWCP_ROUND;
+            _ = NativeMethods.DwmSetWindowAttribute(
+                hwnd,
+                NativeMethods.DWMWA_WINDOW_CORNER_PREFERENCE,
+                ref corner,
+                sizeof(int));
+        }
+    }
+
+    /// <summary>
+    /// 将窗口标记为工具窗口（隐藏于 Alt+Tab），并按需阻止获取焦点。
+    /// </summary>
+    /// <remarks>
+    /// Parameters
+    /// ----------
+    /// window : Window
+    ///     目标 WPF 窗口。
+    /// noActivate : bool
+    ///     是否附加 WS_EX_NOACTIVATE 防止点击抢占焦点。
+    /// </remarks>
+    public static void MarkAsToolWindow(Window window, bool noActivate)
+    {
+        var hwnd = new WindowInteropHelper(window).Handle;
+        if (hwnd == IntPtr.Zero)
+        {
+            return;
+        }
+
+        var exStyle = NativeMethods.GetWindowLong(hwnd, NativeMethods.GWL_EXSTYLE);
+        exStyle |= NativeMethods.WS_EX_TOOLWINDOW;
+        if (noActivate)
+        {
+            exStyle |= NativeMethods.WS_EX_NOACTIVATE;
+        }
+        else
+        {
+            exStyle &= ~NativeMethods.WS_EX_NOACTIVATE;
+        }
+
+        _ = NativeMethods.SetWindowLong(hwnd, NativeMethods.GWL_EXSTYLE, exStyle);
+        _ = NativeMethods.SetWindowPos(
+            hwnd,
+            IntPtr.Zero,
+            0,
+            0,
+            0,
+            0,
+            NativeMethods.SWP_NOMOVE | NativeMethods.SWP_NOSIZE | NativeMethods.SWP_NOZORDER | NativeMethods.SWP_FRAMECHANGED);
+    }
+
+    /// <summary>
+    /// 动态切换窗口鼠标点击穿透状态。
+    /// </summary>
+    /// <remarks>
+    /// Parameters
+    /// ----------
+    /// window : Window
+    ///     目标 WPF 窗口。
+    /// enabled : bool
+    ///     为 true 时开启鼠标穿透。
+    /// </remarks>
+    public static void SetClickThrough(Window window, bool enabled)
+    {
+        var hwnd = new WindowInteropHelper(window).Handle;
+        if (hwnd == IntPtr.Zero)
+        {
+            return;
+        }
+
+        var exStyle = NativeMethods.GetWindowLong(hwnd, NativeMethods.GWL_EXSTYLE);
+        if (enabled)
+        {
+            exStyle |= NativeMethods.WS_EX_TRANSPARENT;
+        }
+        else
+        {
+            exStyle &= ~NativeMethods.WS_EX_TRANSPARENT;
+        }
+
+        _ = NativeMethods.SetWindowLong(hwnd, NativeMethods.GWL_EXSTYLE, exStyle);
+    }
+
+    /// <summary>
+    /// 使用物理像素坐标直接定位并置顶窗口，规避跨屏 DPI 转换漂移。
+    /// </summary>
+    /// <remarks>
+    /// Parameters
+    /// ----------
+    /// window : Window
+    ///     目标 WPF 窗口。
+    /// x : int
+    ///     物理像素左上角 X。
+    /// y : int
+    ///     物理像素左上角 Y。
+    /// width : int
+    ///     物理像素宽度。
+    /// height : int
+    ///     物理像素高度。
+    /// show : bool
+    ///     是否同时确保窗口可见。
+    /// </remarks>
+    public static void SetPhysicalBounds(Window window, int x, int y, int width, int height, bool show = true)
+    {
+        var hwnd = new WindowInteropHelper(window).Handle;
+        if (hwnd == IntPtr.Zero)
+        {
+            return;
+        }
+
+        var flags = NativeMethods.SWP_NOACTIVATE | (show ? NativeMethods.SWP_SHOWWINDOW : NativeMethods.SWP_HIDEWINDOW);
+        _ = NativeMethods.SetWindowPos(hwnd, NativeMethods.HWND_TOPMOST, x, y, width, height, flags);
+    }
+
+    /// <summary>
+    /// 获取目标窗口所在显示器的 DPI 缩放比例。
+    /// </summary>
+    /// <remarks>
+    /// Parameters
+    /// ----------
+    /// hwnd : IntPtr
+    ///     参考窗口句柄。
+    ///
+    /// Returns
+    /// -------
+    /// double
+    ///     缩放系数（如 96 DPI 返回 1.0，144 DPI 返回 1.5）。
+    /// </remarks>
+    public static double GetDpiScale(IntPtr hwnd)
+    {
+        if (hwnd == IntPtr.Zero)
+        {
+            return 1.0;
+        }
+
+        try
+        {
+            var dpi = NativeMethods.GetDpiForWindow(hwnd);
+            return dpi > 0 ? dpi / 96.0 : 1.0;
+        }
+        catch
+        {
+            return 1.0;
+        }
+    }
+}

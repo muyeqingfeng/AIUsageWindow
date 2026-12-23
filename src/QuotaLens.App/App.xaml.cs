@@ -1,0 +1,394 @@
+// QuotaLens 应用入口与生命周期编排器，统一驱动四大桌面形态、调度器、热键与系统事件。
+using System.Windows;
+using System.Windows.Threading;
+using Microsoft.Win32;
+using QuotaLens.App.Services;
+using QuotaLens.App.ViewModels;
+using QuotaLens.App.Views;
+using QuotaLens.Core.Models;
+using QuotaLens.Core.Services;
+using QuotaLens.Platform.Win32.Security;
+using QuotaLens.Platform.Win32.SystemIntegration;
+using QuotaLens.Platform.Win32.Windowing;
+using QuotaLens.Providers.Demo;
+
+namespace QuotaLens.App;
+
+/// <summary>
+/// 应用程序宿主类，负责单实例保障与跨模块装配。
+/// </summary>
+[System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "CA1001", Justification = "资源已在 OnExit 生命周期中显式释放。")]
+public partial class App : Application
+{
+    private Mutex? _singleInstanceMutex;
+    private JsonSettingsStore _settingsStore = null!;
+    private DpapiSecretStore _secretStore = null!;
+    private LocalizationService _loc = null!;
+    private ThemeService _theme = null!;
+    private AlertEvaluator _alertEvaluator = null!;
+    private QuotaScheduler _scheduler = null!;
+    private MainViewModel _mainViewModel = null!;
+    private TrayIconHost _trayHost = null!;
+    private GlobalHotkeyService _hotkeyService = null!;
+
+    private FloatingWidgetWindow _floatingWindow = null!;
+    private TrayFlyoutWindow _flyoutWindow = null!;
+    private EdgeDockWindow _dockWindow = null!;
+    private TaskbarOverlayWindow _taskbarWindow = null!;
+    private SettingsWindow? _settingsWindow;
+
+    private DispatcherTimer _uiRefreshTimer = null!;
+    private AppSettings _settings = null!;
+    private bool _temporarilyHiddenByHotkey;
+    private bool _hiddenByFullscreen;
+
+    /// <summary>
+    /// 启动应用程序并初始化核心服务与当前选定的桌面形态。
+    /// </summary>
+    /// <remarks>
+    /// Parameters
+    /// ----------
+    /// e : StartupEventArgs
+    ///     WPF 启动参数。
+    /// </remarks>
+    protected override void OnStartup(StartupEventArgs e)
+    {
+        base.OnStartup(e);
+
+        _singleInstanceMutex = new Mutex(initiallyOwned: true, "QuotaLens.SingleInstance.Mutex", out var isOwner);
+        if (!isOwner)
+        {
+            MessageBox.Show(
+                "QuotaLens is already running in the system tray.",
+                "QuotaLens",
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
+            Shutdown();
+            return;
+        }
+
+        _settingsStore = new JsonSettingsStore();
+        _secretStore = new DpapiSecretStore();
+        _settings = _settingsStore.Load();
+
+        _loc = new LocalizationService();
+        _theme = new ThemeService();
+        _loc.Apply(_settings.Language);
+        _theme.Apply(_settings.Theme);
+
+        _alertEvaluator = new AlertEvaluator();
+        _mainViewModel = new MainViewModel(
+            _loc,
+            refreshAction: () => _scheduler.RefreshAllAsync(),
+            openSettingsAction: OpenSettings);
+
+        InitializeWindows();
+
+        _trayHost = new TrayIconHost(
+            _loc,
+            getModes: () => _settings.EnabledModes,
+            toggleMode: ToggleDisplayMode,
+            onLeftClick: () => _flyoutWindow.ToggleNearTray(),
+            onRefresh: () => _mainViewModel.RefreshCommand.Execute(null),
+            onOpenSettings: OpenSettings,
+            onSwitchLanguage: SwitchLanguage,
+            onExit: ExitApplication);
+
+        _hotkeyService = new GlobalHotkeyService();
+        _hotkeyService.HotkeyPressed += (_, _) => OnGlobalHotkeyPressed();
+        _ = _hotkeyService.RegisterDefault();
+
+        _scheduler = new QuotaScheduler(
+            QuotaProviderRegistry.CreateDefaultProviders(),
+            _secretStore,
+            () => _settings);
+        _scheduler.SnapshotUpdated += OnSnapshotUpdated;
+
+        _loc.LanguageChanged += (_, _) =>
+        {
+            _mainViewModel.RebuildCards(_settings);
+            _trayHost.RebuildMenu();
+        };
+
+        ApplyAllSettings();
+        _scheduler.Start();
+
+        _uiRefreshTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+        _uiRefreshTimer.Tick += OnUiTick;
+        _uiRefreshTimer.Start();
+
+        SystemEvents.PowerModeChanged += OnPowerModeChanged;
+        SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
+
+        if (e.Args.Contains("--settings", StringComparer.OrdinalIgnoreCase))
+        {
+            OpenSettings();
+        }
+    }
+
+    /// <summary>
+    /// 退出时确保注销 AppBar、热键、托盘图标与后台调度任务。
+    /// </summary>
+    /// <remarks>
+    /// Parameters
+    /// ----------
+    /// e : ExitEventArgs
+    ///     WPF 退出参数。
+    /// </remarks>
+    protected override void OnExit(ExitEventArgs e)
+    {
+        SystemEvents.PowerModeChanged -= OnPowerModeChanged;
+        SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
+
+        _uiRefreshTimer?.Stop();
+        _hotkeyService?.Dispose();
+        _dockWindow?.Dispose();
+        _taskbarWindow?.Dispose();
+        _trayHost?.Dispose();
+
+        if (_scheduler is not null)
+        {
+            _scheduler.DisposeAsync().AsTask().GetAwaiter().GetResult();
+        }
+
+        _singleInstanceMutex?.Dispose();
+        base.OnExit(e);
+    }
+
+    private void InitializeWindows()
+    {
+        _flyoutWindow = new TrayFlyoutWindow(_mainViewModel);
+        _dockWindow = new EdgeDockWindow(_mainViewModel);
+        _taskbarWindow = new TaskbarOverlayWindow(_mainViewModel, () => _flyoutWindow.ToggleNearTray());
+        _floatingWindow = new FloatingWidgetWindow(
+            _mainViewModel,
+            onPositionChanged: (left, top) =>
+            {
+                _settings.FloatingLeft = left;
+                _settings.FloatingTop = top;
+                _settingsStore.Save(_settings);
+            },
+            onTopmostChanged: topmost =>
+            {
+                _settings.FloatingAlwaysOnTop = topmost;
+                _settingsStore.Save(_settings);
+                _floatingWindow.ApplySettings(_settings);
+            },
+            onClickThroughChanged: clickThrough =>
+            {
+                _settings.FloatingClickThrough = clickThrough;
+                _settingsStore.Save(_settings);
+                _floatingWindow.ApplySettings(_settings);
+            },
+            onHideRequested: () => ToggleDisplayMode(DisplayModeFlags.Floating));
+    }
+
+    private void ApplyAllSettings()
+    {
+        _settings.Normalize();
+        _loc.Apply(_settings.Language);
+        _theme.Apply(_settings.Theme);
+        StartupManager.SetEnabled(_settings.LaunchAtStartup);
+
+        _trayHost.IsVisible = _settings.EnabledModes.HasFlag(DisplayModeFlags.Tray);
+        _trayHost.RebuildMenu();
+
+        ApplyWindowVisibility();
+        _mainViewModel.RebuildCards(_settings);
+        UpdateTraySummary();
+    }
+
+    private void ApplyWindowVisibility()
+    {
+        var suppressed = _temporarilyHiddenByHotkey || _hiddenByFullscreen;
+
+        if (_settings.EnabledModes.HasFlag(DisplayModeFlags.Floating) && !suppressed)
+        {
+            _floatingWindow.ApplySettings(_settings);
+            if (!_floatingWindow.IsVisible)
+            {
+                _floatingWindow.Show();
+            }
+        }
+        else
+        {
+            _floatingWindow.Hide();
+        }
+
+        if (_settings.EnabledModes.HasFlag(DisplayModeFlags.EdgeDock) && !suppressed)
+        {
+            _dockWindow.ApplySettings(_settings);
+        }
+        else
+        {
+            _dockWindow.DeactivateDock();
+        }
+
+        _taskbarWindow.Configure(
+            enabled: _settings.EnabledModes.HasFlag(DisplayModeFlags.TaskbarOverlay) && !_temporarilyHiddenByHotkey,
+            compact: _settings.TaskbarCompact,
+            hideInFullscreen: _settings.HideInFullscreen);
+    }
+
+    private void ToggleDisplayMode(DisplayModeFlags flag)
+    {
+        if (_settings.EnabledModes.HasFlag(flag))
+        {
+            _settings.EnabledModes &= ~flag;
+        }
+        else
+        {
+            _settings.EnabledModes |= flag;
+        }
+
+        _settings.Normalize();
+        _settingsStore.Save(_settings);
+        _temporarilyHiddenByHotkey = false;
+        ApplyAllSettings();
+    }
+
+    private void SwitchLanguage(AppLanguage language)
+    {
+        _settings.Language = language;
+        _settingsStore.Save(_settings);
+        _loc.Apply(language);
+    }
+
+    private void OnGlobalHotkeyPressed()
+    {
+        // 若悬浮窗当前开启了点击穿透，则优先解除穿透方便用户立刻拖拽操作
+        if (_settings.FloatingClickThrough && _settings.EnabledModes.HasFlag(DisplayModeFlags.Floating))
+        {
+            _settings.FloatingClickThrough = false;
+            _settingsStore.Save(_settings);
+            _floatingWindow.ApplySettings(_settings);
+            return;
+        }
+
+        _temporarilyHiddenByHotkey = !_temporarilyHiddenByHotkey;
+        ApplyWindowVisibility();
+    }
+
+    private void OnSnapshotUpdated(object? sender, QuotaSnapshot snapshot)
+    {
+        Dispatcher.BeginInvoke(() =>
+        {
+            _mainViewModel.UpsertSnapshot(snapshot, _settings);
+            UpdateTraySummary();
+
+            var alerts = _alertEvaluator.Evaluate(snapshot, _settings, DateTimeOffset.UtcNow);
+            foreach (var alert in alerts)
+            {
+                DispatchAlert(alert);
+            }
+        });
+    }
+
+    private void DispatchAlert(QuotaAlert alert)
+    {
+        switch (alert.Kind)
+        {
+            case AlertKind.LowQuota:
+                _trayHost.Notify(
+                    _loc.GetString("AlertLowTitle"),
+                    $"{alert.ProviderName} ({alert.MeterLabel}): {alert.RemainingPercent:0}%",
+                    isWarning: true);
+                break;
+            case AlertKind.IdleResetWaste:
+                var resetText = alert.TimeUntilReset is { } span
+                    ? QuotaPaceCalculator.FormatCompactDuration(span, _loc.IsChinese)
+                    : string.Empty;
+                _trayHost.Notify(
+                    _loc.GetString("AlertIdleTitle"),
+                    $"{alert.ProviderName} ({alert.MeterLabel}): {alert.RemainingPercent:0}% · {resetText}",
+                    isWarning: false);
+                break;
+            case AlertKind.AuthExpired:
+                _trayHost.Notify(
+                    _loc.GetString("AlertAuthTitle"),
+                    alert.ProviderName,
+                    isWarning: true);
+                break;
+        }
+    }
+
+    private void UpdateTraySummary()
+    {
+        var (remaining, tooltip) = _mainViewModel.GetTraySummary();
+        _trayHost.UpdateMetric(remaining, tooltip);
+    }
+
+    private int _tickCount;
+
+    private void OnUiTick(object? sender, EventArgs e)
+    {
+        _tickCount++;
+
+        if (_settings.HideInFullscreen)
+        {
+            var isFullscreen = TaskbarAndScreenService.IsFullscreenAppActive();
+            if (isFullscreen != _hiddenByFullscreen)
+            {
+                _hiddenByFullscreen = isFullscreen;
+                ApplyWindowVisibility();
+            }
+        }
+        else if (_hiddenByFullscreen)
+        {
+            _hiddenByFullscreen = false;
+            ApplyWindowVisibility();
+        }
+
+        // 每 30 秒刷新本地倒计时与消耗节奏刻度线，不触发额外网络请求
+        if (_tickCount % 15 == 0)
+        {
+            _mainViewModel.RebuildCards(_settings);
+        }
+    }
+
+    private void OnPowerModeChanged(object sender, PowerModeChangedEventArgs e)
+    {
+        if (e.Mode == PowerModes.Resume)
+        {
+            _ = _scheduler.RefreshAllAsync();
+        }
+    }
+
+    private void OnUserPreferenceChanged(object sender, UserPreferenceChangedEventArgs e)
+    {
+        if (e.Category == UserPreferenceCategory.General && _settings.Theme == AppThemeMode.System)
+        {
+            Dispatcher.BeginInvoke(() => _theme.Apply(AppThemeMode.System));
+        }
+    }
+
+    private void OpenSettings()
+    {
+        if (_settingsWindow is { IsVisible: true })
+        {
+            _settingsWindow.Activate();
+            return;
+        }
+
+        _settingsWindow = new SettingsWindow(
+            _settings,
+            _secretStore,
+            _loc,
+            _theme,
+            saved =>
+            {
+                _settingsStore.Save(saved);
+                _temporarilyHiddenByHotkey = false;
+                ApplyAllSettings();
+                _ = _scheduler.RefreshAllAsync();
+            });
+        _settingsWindow.Closed += (_, _) => _settingsWindow = null;
+        _settingsWindow.Show();
+        _settingsWindow.Activate();
+    }
+
+    private void ExitApplication()
+    {
+        Shutdown();
+    }
+}

@@ -1,0 +1,95 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=System.Runtime">
+  <sys:String x:Key="AppName">QuotaLens</sys:String>
+  <sys:String x:Key="AppTagline">AI 额度视窗</sys:String>
+  <sys:String x:Key="ActionRefresh">刷新</sys:String>
+  <sys:String x:Key="ActionSettings">设置</sys:String>
+  <sys:String x:Key="ActionExit">退出</sys:String>
+  <sys:String x:Key="ActionClose">关闭</sys:String>
+  <sys:String x:Key="ActionSave">保存</sys:String>
+  <sys:String x:Key="ActionOpenPanel">打开面板</sys:String>
+  <sys:String x:Key="ActionClickThrough">鼠标穿透</sys:String>
+  <sys:String x:Key="ActionAlwaysOnTop">窗口置顶</sys:String>
+  <sys:String x:Key="ActionHideFloating">隐藏悬浮窗</sys:String>
+
+  <sys:String x:Key="ModeTray">系统托盘</sys:String>
+  <sys:String x:Key="ModeFloating">桌面悬浮窗</sys:String>
+  <sys:String x:Key="ModeEdgeDock">贴边 Dock</sys:String>
+  <sys:String x:Key="ModeTaskbar">任务栏嵌入条</sys:String>
+
+  <sys:String x:Key="EmptyProvidersTitle">暂无可显示的额度</sys:String>
+  <sys:String x:Key="EmptyProvidersHint">可在设置中检查本地登录态，或开启演示数据预览全部形态。</sys:String>
+  <sys:String x:Key="DemoBadge">演示</sys:String>
+  <sys:String x:Key="Unlimited">无上限</sys:String>
+  <sys:String x:Key="LabelRemaining">剩余</sys:String>
+  <sys:String x:Key="LabelUsed">已用</sys:String>
+  <sys:String x:Key="LabelResetIn">重置</sys:String>
+  <sys:String x:Key="LabelEtaEmpty">预计耗尽</sys:String>
+  <sys:String x:Key="LabelLastUpdated">更新于</sys:String>
+  <sys:String x:Key="LabelHotkeyHint">热键 Ctrl+Alt+Shift+Q 切换显隐/解除穿透</sys:String>
+  <sys:String x:Key="LabelRecommend">推荐优先使用</sys:String>
+
+  <sys:String x:Key="PaceComfortable">富余</sys:String>
+  <sys:String x:Key="PaceOnPace">稳健</sys:String>
+  <sys:String x:Key="PaceFast">偏快</sys:String>
+  <sys:String x:Key="PaceExhausted">已耗尽</sys:String>
+  <sys:String x:Key="PaceUnknown">余额</sys:String>
+
+  <sys:String x:Key="StatusPending">检测中…</sys:String>
+  <sys:String x:Key="StatusOk">正常</sys:String>
+  <sys:String x:Key="StatusMissingCredentials">未找到登录态</sys:String>
+  <sys:String x:Key="StatusUnauthorized">登录已失效</sys:String>
+  <sys:String x:Key="StatusRateLimited">请求限速退避中</sys:String>
+  <sys:String x:Key="StatusNetworkError">网络异常</sys:String>
+  <sys:String x:Key="StatusParseError">解析失败</sys:String>
+  <sys:String x:Key="StatusUnavailable">暂不可用</sys:String>
+
+  <sys:String x:Key="SettingsTitle">QuotaLens 设置</sys:String>
+  <sys:String x:Key="SectionModes">桌面形态（可多选组合）</sys:String>
+  <sys:String x:Key="SectionAppearance">外观与语言</sys:String>
+  <sys:String x:Key="SectionFloating">悬浮窗与停靠</sys:String>
+  <sys:String x:Key="SectionBehavior">刷新、提醒与启动</sys:String>
+  <sys:String x:Key="SectionProviders">服务商与凭据（DPAPI 加密）</sys:String>
+
+  <sys:String x:Key="LabelLanguage">界面语言</sys:String>
+  <sys:String x:Key="LangAuto">跟随系统</sys:String>
+  <sys:String x:Key="LangZhCn">简体中文</sys:String>
+  <sys:String x:Key="LangEnUs">English</sys:String>
+
+  <sys:String x:Key="LabelTheme">界面主题</sys:String>
+  <sys:String x:Key="ThemeSystem">跟随系统</sys:String>
+  <sys:String x:Key="ThemeDark">深色</sys:String>
+  <sys:String x:Key="ThemeLight">浅色</sys:String>
+
+  <sys:String x:Key="LabelOpacity">悬浮窗不透明度</sys:String>
+  <sys:String x:Key="LabelDockEdge">贴边停靠方向</sys:String>
+  <sys:String x:Key="DockLeft">屏幕左侧</sys:String>
+  <sys:String x:Key="DockRight">屏幕右侧</sys:String>
+  <sys:String x:Key="DockTop">屏幕顶部</sys:String>
+  <sys:String x:Key="LabelDockAutoHide">移出自动收起为触发条</sys:String>
+  <sys:String x:Key="LabelDockReserve">AppBar 预留桌面工作区</sys:String>
+  <sys:String x:Key="LabelTaskbarCompact">任务栏紧凑排版</sys:String>
+  <sys:String x:Key="LabelHideFullscreen">全屏游戏/演示时自动隐藏</sys:String>
+
+  <sys:String x:Key="LabelPollInterval">后台轮询间隔（秒）</sys:String>
+  <sys:String x:Key="LabelLaunchStartup">随 Windows 登录自启</sys:String>
+  <sys:String x:Key="LabelNotifications">开启低额与临重置提醒</sys:String>
+  <sys:String x:Key="LabelLowThreshold">低额度告警阈值（%）</sys:String>
+  <sys:String x:Key="LabelIdleHours">重置前闲置提醒窗口（小时）</sys:String>
+  <sys:String x:Key="LabelEnableDemo">显示演示服务商数据（Claude / DeepSeek / GLM）</sys:String>
+
+  <sys:String x:Key="LabelEnableChatGpt">启用 ChatGPT / Codex</sys:String>
+  <sys:String x:Key="LabelEnableGemini">启用 Gemini / Antigravity</sys:String>
+  <sys:String x:Key="LabelGeminiSource">Gemini 采集通道</sys:String>
+  <sys:String x:Key="GeminiAuto">自动（优先 agy CLI）</sys:String>
+  <sys:String x:Key="GeminiAgy">仅 Antigravity CLI</sys:String>
+  <sys:String x:Key="GeminiOAuth">仅 Gemini CLI OAuth</sys:String>
+  <sys:String x:Key="LabelChatGptTokenOverride">ChatGPT Token 覆盖（留空则自动读 ~/.codex/auth.json）</sys:String>
+  <sys:String x:Key="LabelChatGptAccountOverride">ChatGPT Account ID（可选）</sys:String>
+  <sys:String x:Key="LabelSavedTip">已保存并即时生效</sys:String>
+  <sys:String x:Key="AlreadyRunningTip">QuotaLens 已在后台运行，请查看系统托盘图标。</sys:String>
+  <sys:String x:Key="AlertLowTitle">AI 额度偏低</sys:String>
+  <sys:String x:Key="AlertIdleTitle">额度即将重置</sys:String>
+  <sys:String x:Key="AlertAuthTitle">登录凭据已失效</sys:String>
+</ResourceDictionary>

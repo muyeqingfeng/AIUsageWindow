@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <RootNamespace>QuotaLens.Platform.Win32</RootNamespace>
+    <AssemblyName>QuotaLens.Platform.Win32</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\QuotaLens.Core\QuotaLens.Core.csproj" />
+  </ItemGroup>
+</Project>
