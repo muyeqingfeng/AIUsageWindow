@@ -32,14 +32,13 @@
     </ContextMenu>
   </Window.ContextMenu>
 
-  <!-- 零底色融入任务栏真实材质，仅悬停时浮现轻柔高亮 -->
+  <!-- 默认使用 #01000000 确保分层窗口整块区域均可命中点击与悬停，肉眼完全透明 -->
   <Border x:Name="HoverSurface"
           CornerRadius="6"
-          Padding="8,2"
-          Background="Transparent">
+          Padding="8,2">
     <Border.Style>
       <Style TargetType="Border">
-        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Background" Value="#01000000" />
         <Style.Triggers>
           <Trigger Property="IsMouseOver" Value="True">
             <Setter Property="Background" Value="{DynamicResource TaskbarHoverBrush}" />

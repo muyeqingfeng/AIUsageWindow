@@ -294,6 +294,7 @@ public sealed partial class TaskbarOverlayWindow : Window, IDisposable
         var anchorPoint = PointToScreen(new Point(ActualWidth / 2.0, 0));
         _onClicked(anchorPoint);
         _ = Dispatcher.BeginInvoke(EnsureAboveTaskbar, DispatcherPriority.Background);
+        e.Handled = true;
     }
 
     private void OnRefreshClick(object sender, RoutedEventArgs e) => _viewModel.RefreshCommand.Execute(null);
