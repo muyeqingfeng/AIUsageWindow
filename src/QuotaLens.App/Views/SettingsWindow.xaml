@@ -30,11 +30,16 @@
                        FontWeight="SemiBold"
                        Margin="0,0,0,10" />
             <WrapPanel>
-              <CheckBox x:Name="ChkModeTray" Content="{DynamicResource ModeTray}" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,18,8" />
-              <CheckBox x:Name="ChkModeFloating" Content="{DynamicResource ModeFloating}" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,18,8" />
-              <CheckBox x:Name="ChkModeDock" Content="{DynamicResource ModeEdgeDock}" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,18,8" />
-              <CheckBox x:Name="ChkModeTaskbar" Content="{DynamicResource ModeTaskbar}" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,8" />
+              <CheckBox x:Name="ChkModeTray" Content="{DynamicResource ModeTray}" Foreground="{DynamicResource TextPrimaryBrush}" Checked="OnModeCheckChanged" Unchecked="OnModeCheckChanged" Margin="0,0,18,8" />
+              <CheckBox x:Name="ChkModeFloating" Content="{DynamicResource ModeFloating}" Foreground="{DynamicResource TextPrimaryBrush}" Checked="OnModeCheckChanged" Unchecked="OnModeCheckChanged" Margin="0,0,18,8" />
+              <CheckBox x:Name="ChkModeDock" Content="{DynamicResource ModeEdgeDock}" Foreground="{DynamicResource TextPrimaryBrush}" Checked="OnModeCheckChanged" Unchecked="OnModeCheckChanged" Margin="0,0,18,8" />
+              <CheckBox x:Name="ChkModeTaskbar" Content="{DynamicResource ModeTaskbar}" Foreground="{DynamicResource TextPrimaryBrush}" Checked="OnModeCheckChanged" Unchecked="OnModeCheckChanged" Margin="0,0,0,8" />
             </WrapPanel>
+            <TextBlock Text="{DynamicResource ModeAtLeastOneHint}"
+                       Foreground="{DynamicResource TextMutedBrush}"
+                       FontSize="11"
+                       TextWrapping="Wrap"
+                       Margin="0,2,0,0" />
           </StackPanel>
         </Border>
 

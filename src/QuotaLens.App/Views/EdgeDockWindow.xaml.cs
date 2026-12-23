@@ -17,6 +17,9 @@ public sealed partial class EdgeDockWindow : Window, IDisposable
     private const double ExpandedTopHeight = 200;
     private const double CollapsedThickness = 8;
 
+    private readonly MainViewModel _viewModel;
+    private readonly Action _onEnsureTray;
+    private readonly Action _onExit;
     private readonly AppBarController _appBar = new();
     private readonly DispatcherTimer _collapseTimer;
     private DockEdge _edge = DockEdge.Right;
@@ -32,10 +35,17 @@ public sealed partial class EdgeDockWindow : Window, IDisposable
     /// ----------
     /// viewModel : MainViewModel
     ///     共享主视图模型。
+    /// onEnsureTray : Action
+    ///     右键恢复系统托盘回调。
+    /// onExit : Action
+    ///     右键退出程序回调。
     /// </remarks>
-    public EdgeDockWindow(MainViewModel viewModel)
+    public EdgeDockWindow(MainViewModel viewModel, Action onEnsureTray, Action onExit)
     {
         InitializeComponent();
+        _viewModel = viewModel;
+        _onEnsureTray = onEnsureTray;
+        _onExit = onExit;
         DataContext = viewModel;
         _collapseTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(450) };
         _collapseTimer.Tick += (_, _) =>
@@ -140,4 +150,12 @@ public sealed partial class EdgeDockWindow : Window, IDisposable
             _collapseTimer.Start();
         }
     }
+
+    private void OnRefreshClick(object sender, RoutedEventArgs e) => _viewModel.RefreshCommand.Execute(null);
+
+    private void OnShowTrayClick(object sender, RoutedEventArgs e) => _onEnsureTray();
+
+    private void OnSettingsClick(object sender, RoutedEventArgs e) => _viewModel.OpenSettingsCommand.Execute(null);
+
+    private void OnExitClick(object sender, RoutedEventArgs e) => _onExit();
 }

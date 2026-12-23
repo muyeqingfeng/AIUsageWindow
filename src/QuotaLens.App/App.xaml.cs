@@ -234,8 +234,12 @@ public partial class App : Application
     private void InitializeWindows()
     {
         _flyoutWindow = new TrayFlyoutWindow(_mainViewModel);
-        _dockWindow = new EdgeDockWindow(_mainViewModel);
-        _taskbarWindow = new TaskbarOverlayWindow(_mainViewModel, () => _flyoutWindow.ToggleNearTray());
+        _dockWindow = new EdgeDockWindow(_mainViewModel, EnsureTrayEnabled, ExitApplication);
+        _taskbarWindow = new TaskbarOverlayWindow(
+            _mainViewModel,
+            onClicked: () => _flyoutWindow.ToggleNearTray(),
+            onEnsureTray: EnsureTrayEnabled,
+            onExit: ExitApplication);
         _floatingWindow = new FloatingWidgetWindow(
             _mainViewModel,
             onPositionChanged: (left, top) =>
@@ -320,6 +324,18 @@ public partial class App : Application
         _settings.Normalize();
         _settingsStore.Save(_settings);
         _temporarilyHiddenByHotkey = false;
+        ApplyAllSettings();
+    }
+
+    private void EnsureTrayEnabled()
+    {
+        if (_settings.EnabledModes.HasFlag(DisplayModeFlags.Tray))
+        {
+            return;
+        }
+
+        _settings.EnabledModes |= DisplayModeFlags.Tray;
+        _settingsStore.Save(_settings);
         ApplyAllSettings();
     }
 

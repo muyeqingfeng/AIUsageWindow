@@ -64,14 +64,17 @@ public partial class SettingsWindow : Window
         WindowChromeHelper.ApplyDwmPreferences(this, _theme.IsDark);
     }
 
+    private bool _isLoading;
+
     private void LoadFromSettings()
     {
-        ChkModeTray.IsChecked = _settings.EnabledModes.HasFlag(DisplayModeFlags.Tray);
-        ChkModeFloating.IsChecked = _settings.EnabledModes.HasFlag(DisplayModeFlags.Floating);
-        ChkModeDock.IsChecked = _settings.EnabledModes.HasFlag(DisplayModeFlags.EdgeDock);
-        ChkModeTaskbar.IsChecked = _settings.EnabledModes.HasFlag(DisplayModeFlags.TaskbarOverlay);
+        _isLoading = true;
+        try
+        {
+            SyncModeCheckBoxes(_settings.EnabledModes);
+            UpdateModeGuard();
 
-        SelectComboByTag(CmbLanguage, _settings.Language.ToString());
+            SelectComboByTag(CmbLanguage, _settings.Language.ToString());
         SelectComboByTag(CmbTheme, _settings.Theme.ToString());
         SelectComboByTag(CmbDockEdge, _settings.DockEdge.ToString());
         SelectComboByTag(CmbGeminiSource, _settings.GeminiSource.ToString());
@@ -94,8 +97,49 @@ public partial class SettingsWindow : Window
         ChkStartup.IsChecked = _settings.LaunchAtStartup;
         ChkDemo.IsChecked = _settings.EnableDemoProviders;
 
-        ChkChatGpt.IsChecked = _settings.EnabledProviders.Contains("chatgpt");
-        ChkGemini.IsChecked = _settings.EnabledProviders.Contains("gemini");
+            ChkChatGpt.IsChecked = _settings.EnabledProviders.Contains("chatgpt");
+            ChkGemini.IsChecked = _settings.EnabledProviders.Contains("gemini");
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private void SyncModeCheckBoxes(DisplayModeFlags modes)
+    {
+        ChkModeTray.IsChecked = modes.HasFlag(DisplayModeFlags.Tray);
+        ChkModeFloating.IsChecked = modes.HasFlag(DisplayModeFlags.Floating);
+        ChkModeDock.IsChecked = modes.HasFlag(DisplayModeFlags.EdgeDock);
+        ChkModeTaskbar.IsChecked = modes.HasFlag(DisplayModeFlags.TaskbarOverlay);
+    }
+
+    private CheckBox[] ModeCheckBoxes => [ChkModeTray, ChkModeFloating, ChkModeDock, ChkModeTaskbar];
+
+    private void OnModeCheckChanged(object sender, RoutedEventArgs e)
+    {
+        if (_isLoading)
+        {
+            return;
+        }
+
+        UpdateModeGuard();
+    }
+
+    private void UpdateModeGuard()
+    {
+        // 只剩最后一项时禁用取消勾选，避免保存后无任何可见入口
+        var boxes = ModeCheckBoxes;
+        var checkedBoxes = boxes.Where(b => b.IsChecked == true).ToArray();
+        var lockLast = checkedBoxes.Length <= 1;
+        var hint = _loc.GetString("ModeAtLeastOneHint");
+
+        foreach (var box in boxes)
+        {
+            var isLocked = lockLast && box.IsChecked == true;
+            box.IsEnabled = !isLocked;
+            box.ToolTip = isLocked ? hint : null;
+        }
     }
 
     private void OnOpacitySliderChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
@@ -165,6 +209,17 @@ public partial class SettingsWindow : Window
         }
 
         _settings.Normalize();
+        _isLoading = true;
+        try
+        {
+            SyncModeCheckBoxes(_settings.EnabledModes);
+            UpdateModeGuard();
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+
         _onSaved(_settings);
         TxtSavedHint.Text = _loc.GetString("LabelSavedTip");
     }

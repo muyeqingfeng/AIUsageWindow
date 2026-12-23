@@ -9,6 +9,15 @@
         ShowInTaskbar="False"
         Topmost="True"
         ResizeMode="NoResize">
+  <Window.ContextMenu>
+    <ContextMenu>
+      <MenuItem Header="{DynamicResource ActionRefresh}" Click="OnRefreshClick" />
+      <MenuItem Header="{DynamicResource ActionShowTray}" Click="OnShowTrayClick" />
+      <MenuItem Header="{DynamicResource ActionSettings}" Click="OnSettingsClick" />
+      <Separator />
+      <MenuItem Header="{DynamicResource ActionExit}" Click="OnExitClick" />
+    </ContextMenu>
+  </Window.ContextMenu>
   <Grid MouseEnter="OnDockMouseEnter" MouseLeave="OnDockMouseLeave">
     <!-- 收起态极细触发条 -->
     <Border x:Name="CollapsedHandle"

@@ -13,7 +13,10 @@ namespace QuotaLens.App.Views;
 /// </summary>
 public sealed partial class TaskbarOverlayWindow : Window, IDisposable
 {
+    private readonly MainViewModel _viewModel;
     private readonly Action _onClicked;
+    private readonly Action _onEnsureTray;
+    private readonly Action _onExit;
     private readonly DispatcherTimer _trackTimer;
     private readonly uint _taskbarCreatedMsg;
     private HwndSource? _hwndSource;
@@ -31,12 +34,19 @@ public sealed partial class TaskbarOverlayWindow : Window, IDisposable
     ///     共享主视图模型。
     /// onClicked : Action
     ///     单击嵌入条时展开详情面板的回调。
+    /// onEnsureTray : Action
+    ///     右键恢复系统托盘回调。
+    /// onExit : Action
+    ///     右键退出程序回调。
     /// </remarks>
-    public TaskbarOverlayWindow(MainViewModel viewModel, Action onClicked)
+    public TaskbarOverlayWindow(MainViewModel viewModel, Action onClicked, Action onEnsureTray, Action onExit)
     {
         InitializeComponent();
+        _viewModel = viewModel;
         DataContext = viewModel;
         _onClicked = onClicked;
+        _onEnsureTray = onEnsureTray;
+        _onExit = onExit;
         _taskbarCreatedMsg = TaskbarAndScreenService.GetTaskbarCreatedMessageId();
 
         _trackTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1500) };
@@ -160,4 +170,12 @@ public sealed partial class TaskbarOverlayWindow : Window, IDisposable
     {
         _onClicked();
     }
+
+    private void OnRefreshClick(object sender, RoutedEventArgs e) => _viewModel.RefreshCommand.Execute(null);
+
+    private void OnShowTrayClick(object sender, RoutedEventArgs e) => _onEnsureTray();
+
+    private void OnSettingsClick(object sender, RoutedEventArgs e) => _viewModel.OpenSettingsCommand.Execute(null);
+
+    private void OnExitClick(object sender, RoutedEventArgs e) => _onExit();
 }

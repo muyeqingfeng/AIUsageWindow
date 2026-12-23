@@ -17,6 +17,8 @@
   <sys:String x:Key="ModeFloating">Floating Widget</sys:String>
   <sys:String x:Key="ModeEdgeDock">Edge Dock</sys:String>
   <sys:String x:Key="ModeTaskbar">Taskbar Overlay</sys:String>
+  <sys:String x:Key="ModeAtLeastOneHint">Keep at least 1 mode enabled; right-click any mode to open Settings or restore the tray icon.</sys:String>
+  <sys:String x:Key="ActionShowTray">Show System Tray</sys:String>
 
   <sys:String x:Key="EmptyProvidersTitle">No quota data yet</sys:String>
   <sys:String x:Key="EmptyProvidersHint">Check local CLI logins or enable demo providers in Settings to preview all layouts.</sys:String>
