@@ -3,6 +3,9 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="clr-namespace:QuotaLens.App.ViewModels"
         Title="QuotaLens Taskbar"
+        Icon="pack://application:,,,/Resources/QuotaLens.ico"
+        Width="82"
+        Height="38"
         WindowStyle="None"
         AllowsTransparency="True"
         Background="Transparent"
@@ -110,8 +113,8 @@
         </ItemsControl.ItemTemplate>
       </ItemsControl>
 
-      <!-- 风格 3：Win11 时钟双行超窄 -->
-      <ItemsControl x:Name="ClockStackedView" ItemsSource="{Binding TaskbarItems}" Visibility="Collapsed">
+      <!-- 风格 3：Win11 时钟双行超窄（最多 2 行防溢出任务栏高度） -->
+      <ItemsControl x:Name="ClockStackedView" ItemsSource="{Binding ClockStackedItems}" Visibility="Collapsed">
         <ItemsControl.ItemTemplate>
           <DataTemplate DataType="{x:Type vm:TaskbarStripItemViewModel}">
             <Grid Width="64" Margin="0,0.5">

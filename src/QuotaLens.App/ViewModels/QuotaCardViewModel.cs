@@ -3,6 +3,7 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Media;
+using CommunityToolkit.Mvvm.ComponentModel;
 using QuotaLens.App.Services;
 using QuotaLens.Core.Models;
 using QuotaLens.Core.Services;
@@ -68,40 +69,102 @@ public sealed class PercentToMarginConverter : System.Windows.Data.IMultiValueCo
 }
 
 /// <summary>
-/// 供任务栏三种透明风格共享的微型指标模型。
+/// 供任务栏三种透明风格共享的微型指标模型（支持原地增量更新避免刷新闪烁）。
 /// </summary>
-public sealed class TaskbarStripItemViewModel
+public sealed class TaskbarStripItemViewModel : ObservableObject
 {
+    private string _shortName = string.Empty;
+    private string _tinyLetter = "A";
+    private string _percentText = "--";
+    private double _remainingPercent;
+    private double _barWidth;
+    private Brush _accentBrush = Brushes.Transparent;
+    private Geometry _ringGeometry = Geometry.Empty;
+    private string _lastDisplayName = string.Empty;
+    private string _lastAccentHex = string.Empty;
+    private double? _lastRemainingPercent;
+    private bool _initialized;
+
     /// <summary>
     /// 基于服务商快照构建任务栏紧凑展示项。
     /// </summary>
+    /// <remarks>
+    /// Parameters
+    /// ----------
+    /// snapshot : QuotaSnapshot
+    ///     服务商最新配额快照。
+    /// </remarks>
     public TaskbarStripItemViewModel(QuotaSnapshot snapshot)
     {
-        ShortName = QuotaCardViewModel.GetShortName(snapshot.DisplayName);
-        TinyLetter = ShortName.Length > 0 ? ShortName[..1] : "A";
-        AccentBrush = QuotaMeterItemViewModel.CreateFrozenBrush(snapshot.AccentColorHex);
+        UpdateFrom(snapshot);
+    }
+
+    public string ShortName => _shortName;
+
+    public string TinyLetter => _tinyLetter;
+
+    public string PercentText => _percentText;
+
+    public double RemainingPercent => _remainingPercent;
+
+    public double BarWidth => _barWidth;
+
+    public Brush AccentBrush => _accentBrush;
+
+    public Geometry RingGeometry => _ringGeometry;
+
+    /// <summary>
+    /// 使用最新快照原地更新可见字段，未变化属性不触发通知与图形重建。
+    /// </summary>
+    /// <remarks>
+    /// Parameters
+    /// ----------
+    /// snapshot : QuotaSnapshot
+    ///     目标服务商配额快照。
+    /// </remarks>
+    public void UpdateFrom(QuotaSnapshot snapshot)
+    {
+        if (!string.Equals(_lastDisplayName, snapshot.DisplayName, StringComparison.Ordinal))
+        {
+            _lastDisplayName = snapshot.DisplayName;
+            var shortName = QuotaCardViewModel.GetShortName(snapshot.DisplayName);
+            var tiny = shortName.Length > 0 ? shortName[..1] : "A";
+            SetProperty(ref _shortName, shortName, nameof(ShortName));
+            SetProperty(ref _tinyLetter, tiny, nameof(TinyLetter));
+        }
+
+        if (!string.Equals(_lastAccentHex, snapshot.AccentColorHex, StringComparison.OrdinalIgnoreCase))
+        {
+            _lastAccentHex = snapshot.AccentColorHex;
+            SetProperty(
+                ref _accentBrush,
+                QuotaMeterItemViewModel.CreateFrozenBrush(snapshot.AccentColorHex),
+                nameof(AccentBrush));
+        }
 
         var critical = snapshot.Status == ProviderFetchStatus.Ok ? snapshot.GetMostCriticalMeter() : null;
         var rem = critical?.RemainingPercent;
-        RemainingPercent = rem ?? 0.0;
-        PercentText = rem is { } p ? $"{p:0}%" : "--";
-        BarWidth = Math.Clamp(44.0 * RemainingPercent / 100.0, 0.0, 44.0);
-        RingGeometry = BuildArcGeometry(center: 8.5, radius: 6.5, percent: RemainingPercent);
+        var sameMetric = _initialized
+            && ((rem is null && _lastRemainingPercent is null)
+                || (rem is { } a && _lastRemainingPercent is { } b && Math.Abs(a - b) < 0.05));
+        if (sameMetric)
+        {
+            return;
+        }
+
+        _initialized = true;
+        _lastRemainingPercent = rem;
+        var nextPct = rem ?? 0.0;
+        var nextText = rem is { } p ? $"{p:0}%" : "--";
+        var nextBarWidth = Math.Clamp(44.0 * nextPct / 100.0, 0.0, 44.0);
+        SetProperty(ref _remainingPercent, nextPct, nameof(RemainingPercent));
+        SetProperty(ref _percentText, nextText, nameof(PercentText));
+        SetProperty(ref _barWidth, nextBarWidth, nameof(BarWidth));
+        SetProperty(
+            ref _ringGeometry,
+            BuildArcGeometry(center: 8.5, radius: 6.5, percent: nextPct),
+            nameof(RingGeometry));
     }
-
-    public string ShortName { get; }
-
-    public string TinyLetter { get; }
-
-    public string PercentText { get; }
-
-    public double RemainingPercent { get; }
-
-    public double BarWidth { get; }
-
-    public Brush AccentBrush { get; }
-
-    public Geometry RingGeometry { get; }
 
     private static Geometry BuildArcGeometry(double center, double radius, double percent)
     {

@@ -34,7 +34,7 @@
   <sys:String x:Key="TaskbarStyleRings">透明圆环进度</sys:String>
   <sys:String x:Key="TaskbarStyleMicroBars">透明极简底条</sys:String>
   <sys:String x:Key="TaskbarStyleClock">时钟双行超窄</sys:String>
-  <sys:String x:Key="LabelTaskbarOffset">水平微调偏移（px，也可用 Shift+左键拖拽）</sys:String>
+  <sys:String x:Key="LabelTaskbarOffset">水平偏移（px / Shift+拖拽）</sys:String>
   <sys:String x:Key="ActionResetOffset">重置位置</sys:String>
 
   <sys:String x:Key="EmptyProvidersTitle">暂无可显示的额度</sys:String>
@@ -116,7 +116,7 @@
   <sys:String x:Key="LabelShowZeroCredits">显示 0 Credits 点数行</sys:String>
   <sys:String x:Key="LabelTrayProvider">托盘圆环跟随服务商</sys:String>
   <sys:String x:Key="TrayAutoCritical">自动（剩余最低项）</sys:String>
-  <sys:String x:Key="LabelGlobalHotkey">全局快捷键（如 Ctrl+Alt+Shift+Q）</sys:String>
+  <sys:String x:Key="LabelGlobalHotkey">全局快捷键</sys:String>
   <sys:String x:Key="HotkeyRegistered">已生效</sys:String>
   <sys:String x:Key="HotkeyFailed">注册失败（可能被占用或格式有误）</sys:String>
 

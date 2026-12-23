@@ -1,4 +1,4 @@
-// 系统托盘与任务栏触发的飞出详情面板，智能适配四向任务栏与点击锚点。
+// 系统托盘与任务栏触发的飞出详情面板：首弹先隐形精确度量再贴边显形，彻底杜绝位置偏移。
 using System.Windows;
 using QuotaLens.App.ViewModels;
 using QuotaLens.Platform.Win32.Windowing;
@@ -11,6 +11,7 @@ namespace QuotaLens.App.Views;
 public partial class TrayFlyoutWindow : Window
 {
     private DateTimeOffset _lastDeactivatedUtc = DateTimeOffset.MinValue;
+    private Point? _currentAnchorScreenPx;
 
     /// <summary>
     /// 初始化托盘飞出面板。
@@ -20,6 +21,14 @@ public partial class TrayFlyoutWindow : Window
         InitializeComponent();
         DataContext = viewModel;
         SourceInitialized += (_, _) => WindowChromeHelper.MarkAsToolWindow(this, noActivate: false);
+        SizeChanged += (_, _) =>
+        {
+            // 首次渲染或卡片增减引起高度变化时自动重新贴齐任务栏边缘
+            if (IsVisible)
+            {
+                PositionRelativeToTaskbar();
+            }
+        };
         Deactivated += (_, _) =>
         {
             _lastDeactivatedUtc = DateTimeOffset.UtcNow;
@@ -49,16 +58,28 @@ public partial class TrayFlyoutWindow : Window
             return;
         }
 
+        _currentAnchorScreenPx = anchorScreenPx;
+
+        // 首次 Show 前 WPF 尚未完成视觉树测量，先以 Opacity=0 渲染后精准贴边再显示
+        var wasOpacity = Opacity;
+        Opacity = 0;
+        Show();
+        UpdateLayout();
+        PositionRelativeToTaskbar();
+        Opacity = wasOpacity > 0 ? wasOpacity : 1;
+        Activate();
+    }
+
+    private void PositionRelativeToTaskbar()
+    {
         var work = SystemParameters.WorkArea;
         var layout = TaskbarAndScreenService.QueryPrimaryTaskbar();
         var scale = layout?.DpiScale ?? 1.0;
 
-        // 预先度量面板尺寸，避免首次 Show 前 ActualHeight 为 0 导致定位偏移
-        Measure(new Size(Width, MaxHeight));
-        var width = DesiredSize.Width > 0 ? Math.Max(Width, DesiredSize.Width) : Width;
-        var height = DesiredSize.Height > 0 ? Math.Min(MaxHeight, DesiredSize.Height) : 340;
+        var width = ActualWidth > 0 ? ActualWidth : Width;
+        var height = ActualHeight > 0 ? ActualHeight : 340;
 
-        if (anchorScreenPx is { } pt)
+        if (_currentAnchorScreenPx is { } pt)
         {
             var anchorDipX = pt.X / scale;
             var left = anchorDipX - width / 2.0;
@@ -73,7 +94,6 @@ public partial class TrayFlyoutWindow : Window
             Left = Math.Max(work.Left + 8, work.Right - width - 8);
         }
 
-        // 若任务栏在屏幕顶部，则在顶部下方弹出
         if (layout is not null && layout.IsHorizontal && layout.Top <= 8)
         {
             Top = work.Top + 6;
@@ -82,8 +102,5 @@ public partial class TrayFlyoutWindow : Window
         {
             Top = Math.Max(work.Top + 8, work.Bottom - height - 6);
         }
-
-        Show();
-        Activate();
     }
 }

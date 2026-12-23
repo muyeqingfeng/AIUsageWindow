@@ -31,6 +31,8 @@ public sealed partial class TaskbarOverlayWindow : Window, IDisposable
     private int _offsetPx;
 
     private (int X, int Y, int W, int H) _lastBounds;
+    private IntPtr _attachedTaskbarHwnd;
+    private bool _repositionPending;
     private bool _isDragging;
     private double _dragStartScreenX;
     private int _dragStartOffsetPx;
@@ -61,13 +63,24 @@ public sealed partial class TaskbarOverlayWindow : Window, IDisposable
         _trackTimer.Tick += (_, _) => RepositionOnTaskbar(force: false);
 
         SourceInitialized += OnSourceInitialized;
-        viewModel.TaskbarItems.CollectionChanged += (_, _) =>
+        viewModel.TaskbarItems.CollectionChanged += (_, _) => ScheduleReposition();
+    }
+
+    private void ScheduleReposition()
+    {
+        // 合并 Clear+Add 连续变更，避免单次刷新重复计算并抖动窗口位置
+        if (!_enabled || _repositionPending)
         {
-            if (_enabled)
-            {
-                Dispatcher.BeginInvoke(() => RepositionOnTaskbar(force: true));
-            }
-        };
+            return;
+        }
+
+        _repositionPending = true;
+        _ = Dispatcher.BeginInvoke(() =>
+        {
+            _repositionPending = false;
+            // 仅在尺寸或位置确实变化时重定位，避免同坐标 SetWindowPos 闪帧
+            RepositionOnTaskbar(force: false);
+        }, DispatcherPriority.Loaded);
     }
 
     /// <summary>
@@ -137,6 +150,12 @@ public sealed partial class TaskbarOverlayWindow : Window, IDisposable
     public void Dispose()
     {
         _trackTimer.Stop();
+        if (_attachedTaskbarHwnd != IntPtr.Zero)
+        {
+            _ = WindowChromeHelper.SetOwnerWindow(this, IntPtr.Zero);
+            _attachedTaskbarHwnd = IntPtr.Zero;
+        }
+
         if (_hwndSource is not null)
         {
             _hwndSource.RemoveHook(WndProc);
@@ -160,12 +179,18 @@ public sealed partial class TaskbarOverlayWindow : Window, IDisposable
         WindowChromeHelper.MarkAsToolWindow(this, noActivate: true);
         _hwndSource = PresentationSource.FromVisual(this) as HwndSource;
         _hwndSource?.AddHook(WndProc);
+        if (_enabled && !_fullscreenSuppressed)
+        {
+            RepositionOnTaskbar(force: true);
+        }
     }
 
     private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
         if (msg == _taskbarCreatedMsg && _enabled && !_fullscreenSuppressed)
         {
+            // Explorer 重启后任务栏句柄会更换，需重新绑定 Owner
+            _attachedTaskbarHwnd = IntPtr.Zero;
             Dispatcher.BeginInvoke(() => RepositionOnTaskbar(force: true));
         }
 
@@ -189,6 +214,15 @@ public sealed partial class TaskbarOverlayWindow : Window, IDisposable
             }
 
             return;
+        }
+
+        if (_attachedTaskbarHwnd != layout.TaskbarHandle)
+        {
+            // 绑定至 Shell_TrayWnd 为 Owner，杜绝任务栏抬升时盖住嵌入条的 200ms 盲窗期
+            if (WindowChromeHelper.SetOwnerWindow(this, layout.TaskbarHandle))
+            {
+                _attachedTaskbarHwnd = layout.TaskbarHandle;
+            }
         }
 
         var scale = layout.DpiScale;

@@ -264,6 +264,42 @@ public static class WindowChromeHelper
     }
 
     /// <summary>
+    /// 将工具窗口的 Win32 Owner 绑定至目标窗口（如 Shell_TrayWnd），由系统内核原子维持在其上方 Z 序。
+    /// </summary>
+    /// <remarks>
+    /// Parameters
+    /// ----------
+    /// window : Window
+    ///     目标置顶工具窗口。
+    /// ownerHwnd : IntPtr
+    ///     所有者窗口句柄；传 IntPtr.Zero 时解除绑定。
+    ///
+    /// Returns
+    /// -------
+    /// bool
+    ///     成功绑定或解除时返回 true。
+    /// </remarks>
+    public static bool SetOwnerWindow(Window window, IntPtr ownerHwnd)
+    {
+        var hwnd = new WindowInteropHelper(window).Handle;
+        if (hwnd == IntPtr.Zero)
+        {
+            return false;
+        }
+
+        _ = NativeMethods.SetWindowLongPtr(hwnd, NativeMethods.GWL_HWNDPARENT, ownerHwnd);
+        _ = NativeMethods.SetWindowPos(
+            hwnd,
+            NativeMethods.HWND_TOPMOST,
+            0,
+            0,
+            0,
+            0,
+            NativeMethods.SWP_NOMOVE | NativeMethods.SWP_NOSIZE | NativeMethods.SWP_NOACTIVATE);
+        return true;
+    }
+
+    /// <summary>
     /// 若目标窗口被指定参考窗口（如任务栏）压住，则无闪烁重新置顶，避免被遮挡。
     /// </summary>
     /// <remarks>

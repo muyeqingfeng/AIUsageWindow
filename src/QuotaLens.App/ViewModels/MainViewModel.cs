@@ -55,6 +55,11 @@ public sealed partial class MainViewModel : ObservableObject
     public ObservableCollection<TaskbarStripItemViewModel> TaskbarItems { get; } = [];
 
     /// <summary>
+    /// 供时钟双行超窄风格渲染的前两项集合，防止超过任务栏高度被裁切。
+    /// </summary>
+    public ObservableCollection<TaskbarStripItemViewModel> ClockStackedItems { get; } = [];
+
+    /// <summary>
     /// 初始化主视图模型。
     /// </summary>
     public MainViewModel(
@@ -87,7 +92,6 @@ public sealed partial class MainViewModel : ObservableObject
         var recommended = QuotaPaceCalculator.RecommendBestAccount(visible);
 
         Cards.Clear();
-        TaskbarItems.Clear();
 
         foreach (var snap in visible)
         {
@@ -97,18 +101,15 @@ public sealed partial class MainViewModel : ObservableObject
             Cards.Add(new QuotaCardViewModel(snap, _loc, nowUtc, isRec, settings.ShowZeroCredits));
         }
 
-        foreach (var snap in visible.Where(v => v.Status == ProviderFetchStatus.Ok).Take(4))
+        // 任务栏集合原地增量同步，杜绝 Clear 导致的透明条空帧闪烁
+        var nextTaskbar = visible.Where(v => v.Status == ProviderFetchStatus.Ok).Take(4).ToArray();
+        if (nextTaskbar.Length == 0 && visible.Length > 0)
         {
-            TaskbarItems.Add(new TaskbarStripItemViewModel(snap));
+            nextTaskbar = visible.Take(2).ToArray();
         }
 
-        if (TaskbarItems.Count == 0 && visible.Length > 0)
-        {
-            foreach (var snap in visible.Take(2))
-            {
-                TaskbarItems.Add(new TaskbarStripItemViewModel(snap));
-            }
-        }
+        SyncTaskbarItems(TaskbarItems, nextTaskbar, maxCount: 4);
+        SyncTaskbarItems(ClockStackedItems, nextTaskbar, maxCount: 2);
 
         IsEmpty = !IsInitialLoading && Cards.Count == 0;
         if (visible.Length > 0)
@@ -225,6 +226,29 @@ public sealed partial class MainViewModel : ObservableObject
     private void OpenSettings()
     {
         _openSettingsAction();
+    }
+
+    private static void SyncTaskbarItems(
+        ObservableCollection<TaskbarStripItemViewModel> target,
+        QuotaSnapshot[] nextSnapshots,
+        int maxCount)
+    {
+        var desiredCount = Math.Min(nextSnapshots.Length, maxCount);
+        var sharedCount = Math.Min(target.Count, desiredCount);
+        for (var i = 0; i < sharedCount; i++)
+        {
+            target[i].UpdateFrom(nextSnapshots[i]);
+        }
+
+        while (target.Count > desiredCount)
+        {
+            target.RemoveAt(target.Count - 1);
+        }
+
+        for (var i = sharedCount; i < desiredCount; i++)
+        {
+            target.Add(new TaskbarStripItemViewModel(nextSnapshots[i]));
+        }
     }
 
     private QuotaSnapshot[] FilterVisibleSnapshots(AppSettings settings) =>

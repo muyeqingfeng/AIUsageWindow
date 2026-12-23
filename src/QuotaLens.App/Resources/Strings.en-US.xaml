@@ -34,7 +34,7 @@
   <sys:String x:Key="TaskbarStyleRings">Translucent Rings</sys:String>
   <sys:String x:Key="TaskbarStyleMicroBars">Minimal Micro-Bars</sys:String>
   <sys:String x:Key="TaskbarStyleClock">Stacked Clock-Style</sys:String>
-  <sys:String x:Key="LabelTaskbarOffset">Horizontal offset (px, or Shift+Drag on taskbar)</sys:String>
+  <sys:String x:Key="LabelTaskbarOffset">Offset (px / Shift+Drag)</sys:String>
   <sys:String x:Key="ActionResetOffset">Reset Offset</sys:String>
 
   <sys:String x:Key="EmptyProvidersTitle">No quota data yet</sys:String>
@@ -116,7 +116,7 @@
   <sys:String x:Key="LabelShowZeroCredits">Show 0 Credits row</sys:String>
   <sys:String x:Key="LabelTrayProvider">Tray ring follows</sys:String>
   <sys:String x:Key="TrayAutoCritical">Auto (lowest remaining)</sys:String>
-  <sys:String x:Key="LabelGlobalHotkey">Global hotkey (e.g. Ctrl+Alt+Shift+Q)</sys:String>
+  <sys:String x:Key="LabelGlobalHotkey">Global hotkey</sys:String>
   <sys:String x:Key="HotkeyRegistered">Active</sys:String>
   <sys:String x:Key="HotkeyFailed">Failed (conflict or invalid)</sys:String>
 
